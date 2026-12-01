@@ -11,3 +11,14 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Project skills
+
+Tool and flow skills live in `.claude/skills/<name>/SKILL.md`. Agents other than Claude Code read them as plain Markdown.
+
+- `osic-container`: run any EDA tool or `make` target inside IIC-OSIC-TOOLS (headless, `docker exec`).
+- `xschem-sim`: batch-simulate an Xschem testbench with ngspice or VACASK.
+
+Skills teach how to drive the tools and the flow. Design facts (specs, budgets, decisions) live in `GLOSSARY.md`, `docs/adr/` and the macro docs.
+
+**Keep the Gotchas current.** When a tool fails, a command in a skill turns out wrong, or you find a workaround, add a dated one-line entry to that skill's `## Gotchas` section (newest first, linking the issue or PR) in the same PR as the work. Fix the skill's steps too when the entry shows they are wrong.
