@@ -34,7 +34,7 @@ def load_table(device):
     """Load a shared SG13CMOS5L gm/ID lookup table, e.g. load_table('sg13cmos5l_lv_nmos').
 
     Available tables: sg13cmos5l_{lv,hv}_{nmos,pmos}.
-    Lookup parameters: VGS, VDS, VSB, L, W, NFING, ID, VT, GM, GMB, GDS, CGG,
+    Lookup parameters: VGS, VDS, VSB, VTH, VDSS, L, W, NFING, ID, GM, GMB, GDS, CGG,
     CGB, CGD, CGS, CDD, CSS, STH, SFL. If not specified, the lookup uses
     minimum L, VDS = max(vgs)/2 = 0.75 V and VSB = 0. See
     macros/inverter/scripts/sizing/lookup_commands.ipynb for a tour of the API.
