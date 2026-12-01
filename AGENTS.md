@@ -18,6 +18,7 @@ Tool and flow skills live in `.claude/skills/<name>/SKILL.md`. Agents other than
 
 - `osic-container`: run any EDA tool or `make` target inside IIC-OSIC-TOOLS (headless, `docker exec`).
 - `xschem-sim`: batch-simulate an Xschem testbench with ngspice or VACASK.
+- `gmid-sizing`: size a cell with gm/ID and the shared SG13CMOS5L lookup tables.
 
 Skills teach how to drive the tools and the flow. Design facts (specs, budgets, decisions) live in `GLOSSARY.md`, `docs/adr/` and the macro docs.
 
