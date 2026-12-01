@@ -82,8 +82,10 @@ parameters: {}
   #       maximum:
   #         value: any
   #   tool:
-  #     ngspice:
-  #       template: cp_tb_<analysis>.sch   # in cace/templates/
+  #     vacask:                    # scripts/cace/cace_vacask.py (make sim-cace)
+  #       template: cp_tb_<analysis>.sch   # in cace/templates/, VACASK blocks only
+  #       raw: tran1.raw           # raw file of the analysis to measure
+  #       measure: measure_<analysis>.py   # in cace/scripts/: measure(raw, conditions) -> dict
   #       format: ascii
   #       suffix: .data
   #       variables: [<metric>]

@@ -22,7 +22,7 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
 3. **Read the results.** VACASK names each raw file after its **analysis**, not the testbench (`analysis tran1 tran …` writes `tran1.raw`). Read it with VACASK's Python module, already on the container's `PYTHONPATH`:
 
    ```python
-   from rawfile import rawread
+   from vacask.rawfile import rawread      # not the `rawfile` alias (see Gotchas)
    r = rawread("tran1.raw").get(sweeps=1)   # sweeps=N: outer sweep levels
    r.names                                  # attribute, not a method
    for g in range(r.sweepGroups):
@@ -52,6 +52,7 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
+- 2026-12-02: import `from vacask.rawfile import rawread`. The container's top-level `rawfile` is an alias that swaps itself in `sys.modules`; imported from parallel threads (CACE jobs) it fails with `cannot import name 'rawread' from 'rawfile'`. (Found building the CACE VACASK plugin.)
 - 2026-12-02: on 2026.11 an `include "sg13cmos5l_stdcell.inc"` in the model block fails with `A model/subcircuit with name 'sg13cmos5l_nand2_1' already exists`, because the netlister now emits the cells itself. Remove the include. (Found moving to 2026.11.)
 - 2026-12-02: the PDK's `sg13_hv_svaricap` fails in VACASK with `Function 'v' not found`; it works only through the repo's `.vacaskrc.toml` (the Makefile passes it). Patched C–V matches ngspice to 0.000 % over −1.2…+1.2 V. (Found moving to 2026.11.)
 - 2026-12-02: the template example macros `inverter` and `counter` still run ngspice and are left as upstream examples; do not use them as VACASK references. (Repo decision.)

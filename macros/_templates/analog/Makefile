@@ -157,12 +157,15 @@ sim-view-xschem: ## Render Xschem simulation result plots with gnuplot into $(SI
 	cd $(SIM_PLOT_DIR) && gnuplot $(SCRIPT).gp
 .PHONY: sim-view-xschem
 
-sim-cace: ## Run CACE simulations and collect result plots
+# CACE datasheet for sim-cace (default: __CELL__.yaml). Override with: make sim-cace CACE_YAML=<cell>.yaml
+CACE_YAML ?= __CELL__.yaml
+
+sim-cace: ## Run CACE (VACASK tool) on CACE_YAML and collect result plots (usage: make sim-cace [CACE_YAML=<cell>.yaml])
 	cd $(CACE_DIR) && \
-	mkdir -p results/__CELL__ && \
-	cace __CELL__.yaml
+	mkdir -p results/$(basename $(CACE_YAML)) && \
+	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py $(CACE_YAML)
 #	TODO: run individual parameter sets and collect their result plots, e.g.:
-#	cace __CELL__.yaml -p <param_set> && \
+#	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py $(CACE_YAML) -p <param_set> && \
 #	cp _runs/RUN_*/parameters/<param_set>/<plot>.png results/__CELL__/ && \
 #	rm -rf _runs && \
 #	\

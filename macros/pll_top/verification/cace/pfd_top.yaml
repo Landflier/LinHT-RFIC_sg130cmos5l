@@ -1,0 +1,164 @@
+#--------------------------------------------------------------
+# CACE circuit characterization file for the pfd macro
+#
+# The parameter specs double as the acceptance rubric for this
+# macro (see doc/design_plan.md §12.6): the macro is "done" when
+# all parameters are green at PVT + Monte Carlo.
+#
+# See macros/inverter/verification/cace/inverter.yaml for a
+# complete, worked example.
+#--------------------------------------------------------------
+
+name:           pfd_top
+description:    Phase-frequency detector of the Chipalooza PLL (pll_top)
+PDK:            ihp-sg13cmos5l
+
+cace_format:    5.2
+
+authorship:
+  designer:         TODO
+  company:          LinHT_IC project
+  creation_date:    July 19, 2026
+  license:          Apache-2.0 WITH SHL-2.1
+
+paths:
+  root:             ..
+  schematic:        ../schematic/xschem
+  netlist:          cace/netlist
+  documentation:    cace/_docs
+  runs:             cace/_runs
+
+pins:
+  F_REF:
+    description: Reference clock input
+    type: signal
+    direction: input
+  F_DIV:
+    description: Divided VCO clock input
+    type: signal
+    direction: input
+  UP:
+    description: Charge-pump up request
+    type: signal
+    direction: output
+  DWN:
+    description: Charge-pump down request
+    type: signal
+    direction: output
+  VDD1V2:
+    description: Digital supply
+    type: power
+    direction: inout
+    Vmin: 1.08
+    Vmax: 1.32
+  VSS:
+    description: Ground
+    type: ground
+    direction: inout
+
+default_conditions:
+  vdd:
+    description: Digital supply voltage
+    display: VDD
+    unit: V
+    typical: 1.2
+  fref:
+    description: Reference frequency
+    display: f_REF
+    unit: Hz
+    typical: 10e6
+  corner_mos:
+    description: Process corner MOSFET
+    display: Corner MOSFET
+    typical: tt
+  temp:
+    description: Ambient temperature
+    display: Temperature
+    unit: °C
+    typical: 27
+
+# Simulated with VACASK through scripts/cace/cace_vacask.py (`make sim-cace`).
+# TODO(pfd team): UP is active-low and DWN active-high in the current
+# pfd_top (pdf_tb sweep, 2026-12-02). Turn these averages into the static
+# offset spec the charge pump needs, and add dead-zone / reset-pulse params.
+parameters:
+  pfd_idle:
+    display: PFD outputs at zero phase error
+    description: Time-averaged UP and DWN with in-phase inputs
+    spec:
+      up_avg:
+        display: UP average
+        description: Time-averaged UP output (active-low)
+        unit: V
+        typical:
+          value: any
+      dwn_avg:
+        display: DWN average
+        description: Time-averaged DWN output (active-high)
+        unit: V
+        typical:
+          value: any
+    tool:
+      vacask:
+        template: pfd_top_tb_idle.sch
+        raw: mc1.1.tran1.raw
+        measure: measure_pfd_idle.py
+        format: ascii
+        suffix: .data
+        variables: [up_avg, dwn_avg]
+    plot:
+      dwn_avg_vs_temp:
+        type: xyplot
+        xaxis: temp
+        yaxis: dwn_avg
+        limits: auto
+    conditions:
+      vdd:
+        enumerate: [1.08, 1.2, 1.32]
+      corner_mos:
+        enumerate: [ss, tt, ff]
+      temp:
+        enumerate: [-40, 27, 125]
+  pfd_idle_mc:
+    display: PFD outputs at zero phase error, mismatch MC
+    description: Spread of the idle UP/DWN averages under device mismatch
+    spec:
+      up_avg:
+        display: UP average
+        description: Time-averaged UP output (active-low)
+        unit: V
+        typical:
+          value: any
+      dwn_avg:
+        display: DWN average
+        description: Time-averaged DWN output (active-high)
+        unit: V
+        typical:
+          value: any
+    tool:
+      vacask:
+        template: pfd_top_tb_idle.sch
+        raw: mc1.1.tran1.raw
+        measure: measure_pfd_idle.py
+        collate: iterations
+        format: ascii
+        suffix: .data
+        variables: [up_avg, dwn_avg]
+    plot:
+      dwn_avg_mc:
+        type: histogram
+        xaxis: dwn_avg
+    conditions:
+      vdd:
+        typical: 1.2
+      temp:
+        typical: 27
+      corner_mos:
+        typical: tt_mismatch
+      iterations:
+        description: Monte Carlo sample (VACASK seed)
+        display: Iterations
+        minimum: 1
+        maximum: 20
+        step: linear
+        stepsize: 1
