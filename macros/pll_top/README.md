@@ -1,7 +1,7 @@
 # ihp-sg13cmos5l pll_top macro
 
 > [!IMPORTANT]
-> This repository requires the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) container with tag `2026.05` or later.
+> This repository requires the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) container with tag `2026.11` or later.
 
 Fractional-N charge-pump PLL with an LC-tank VCO (custom openEMS-verified
 spiral inductor, MOS-cap varactor) and a MASH 1-1-1 ΣΔ modulator dithering a

@@ -23,7 +23,7 @@ if {![info exists PDK]} {
 }
 
 # Repo root (nearest ancestor containing a 'macros/' dir), exported so VACASK
-# resolves the ported SG13CMOS5L models via models/vacask/ihp-sg13cmos5l/.vacaskrc.toml
+# finds the svaricap patch via models/vacask/ihp-sg13cmos5l/.vacaskrc.toml
 if { ![info exists env(LINHT_ROOT)] } {
   # 'file normalize' is essential: with a relative --rcfile path (as the macro
   # Makefiles pass), 'file dirname' would collapse to "." and loop forever.

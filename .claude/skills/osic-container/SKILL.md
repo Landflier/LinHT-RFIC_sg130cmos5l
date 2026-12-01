@@ -5,7 +5,7 @@ description: Run any EDA tool or make target of this repo inside the IIC-OSIC-TO
 
 # Run tools in the IIC-OSIC-TOOLS container
 
-The host has no EDA tools. Every tool and every `make` target of this repo runs inside the `hpretl/iic-osic-tools` container, tag **2026.08 or later**, headless, through `docker exec`. The GUI is never used.
+The host has no EDA tools. Every tool and every `make` target of this repo runs inside the `hpretl/iic-osic-tools` container, tag **2026.11 or later**, headless, through `docker exec`. The GUI is never used.
 
 ## Steps
 
@@ -15,16 +15,17 @@ The host has no EDA tools. Every tool and every `make` target of this repo runs 
    docker ps -a --filter name=iic-osic-tools_agent_uid_$(id -u) --format '{{.Image}} {{.Status}}'
    ```
 
-   - `Up` on tag 2026.08+: go to step 2.
-   - `Exited`: `docker start iic-osic-tools_agent_uid_$(id -u)`.
+   - `Up` on tag 2026.11+: go to step 2.
+   - `Exited` on 2026.11+: `docker start iic-osic-tools_agent_uid_$(id -u)`.
+   - Older tag: `docker rm -f` the agent container (never the human's `_xserver_`/`_shell_` ones), then create it as below.
    - Absent: create it. `DESIGNS` is the host folder that holds this repo (the IIC-OSIC-TOOLS default is `$HOME/eda/designs`):
 
      ```sh
      docker run -d --name iic-osic-tools_agent_uid_$(id -u) --user $(id -u):$(id -g) \
-       -v "$DESIGNS":/foss/designs:rw hpretl/iic-osic-tools:2026.08 -s sleep infinity
+       -v "$DESIGNS":/foss/designs:rw hpretl/iic-osic-tools:2026.11 -s sleep infinity
      ```
 
-   Done when the status line shows `Up` and a 2026.08+ tag.
+   Done when the status line shows `Up` and a 2026.11+ tag.
 
 2. **Run the command** in a login shell, from the directory the Makefile lives in:
 
@@ -57,4 +58,3 @@ The host has no EDA tools. Every tool and every `make` target of this repo runs 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
 - 2026-12-02: `bash -c` (non-login) leaves `xschem`, `ngspice`, `vacask`, `klayout`, `magic` off `PATH`. Use `bash -lc`. (Found writing this skill.)
-- 2026-12-02: a `docker exec` running ~2 minutes returned exit 137 on the host while the container and the simulation were fine. Use the step-3 log pattern for anything long. (Found writing this skill.)

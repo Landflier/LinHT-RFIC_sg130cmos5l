@@ -11,7 +11,7 @@ analog IP shuttle that runs on the same PDK. The submission deadline is 2027-07-
 
 > [!IMPORTANT]
 > All work needs the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) container,
-> tag `2026.08` or later.
+> tag `2026.11` or later.
 
 
 ## Aim
@@ -72,7 +72,7 @@ against the assigned Chipalooza slot.
 │  ├─ inverter/        Analog example from the template.
 │  ├─ counter/         Digital example from the template.
 │  └─ _templates/      Skeletons that init-macro and init-submodule copy.
-├─ models/vacask/      SG13CMOS5L device models, ported to VACASK.
+├─ models/vacask/      Generated VACASK patch for the PDK's svaricap model.
 ├─ scripts/            Repository-wide scripts: macro setup, sizing, gnuplot.
 ├─ flow/               LibreLane configuration for the chip top level.
 ├─ ip/                 Bondpads and logos from the template.
@@ -138,12 +138,17 @@ for the auto-detection of the macro type.
 ## Build and simulate
 
 ```sh
-make -C macros/pll_top sim-xschem TB=<testbench> SIM=vacask
+make -C macros/pll_top sim-xschem TB=<testbench>
 ```
 
-`SIM` selects the simulator. `SIM=ngspice` is the default. `SIM=vacask` netlists the
-schematic in Spectre format and runs VACASK with the ported models in
-[`models/vacask/`](models/vacask/). The `SIM` variable is an addition to the template.
+The repository simulates with **VACASK only**. `sim-xschem` netlists the schematic in
+Spectre format and runs VACASK on the PDK's own VACASK models
+(`$PDK_ROOT/ihp-sg13cmos5l/libs.tech/vacask/`). The one exception is the varactor
+`sg13_hv_svaricap`: the PDK model uses `v()` in a parameter expression, which VACASK rejects.
+[`scripts/vacask_patch_svaricap.py`](scripts/vacask_patch_svaricap.py) writes an exact
+patched copy to [`models/vacask/`](models/vacask/), and `sim-xschem` stops if that copy is
+stale against the PDK. The template's example macros (`inverter`, `counter`) still use
+ngspice, unchanged from upstream.
 
 Run `make help` at the top level, or in any macro, for the full target list.
 [`doc/template_flow.md`](doc/template_flow.md) documents every target, the Xschem

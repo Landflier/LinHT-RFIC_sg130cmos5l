@@ -86,7 +86,7 @@ DRC_RPT_DIR     := verification/drc
 
 # Help Target
 help: ## Show this help message
-	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [EV_PRECISION=<digits>] [TB=<testbenchname>] [SIM=<ngspice|vacask>] [SCRIPT=<scriptname>] [SIZING_CELL=<cellname>] [OPEN_ARGS=<options>]'
+	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [EV_PRECISION=<digits>] [TB=<testbenchname>] [SCRIPT=<scriptname>] [SIZING_CELL=<cellname>] [OPEN_ARGS=<options>]'
 	@echo ''
 	@echo 'Available targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -97,7 +97,6 @@ help: ## Show this help message
 	@echo 'DRC_LEVEL defaults to macro. Sets the KLayout DRC level for klayout-drc (precheck|macro|regular).'
 	@echo 'EV_PRECISION defaults to 5 significant digits for xschem ev function.'
 	@echo 'TB selects the Xschem testbench for sim-xschem (default: <CELL>_tb_tran).'
-	@echo 'SIM selects the simulator for sim-xschem: ngspice (default, SPICE netlist) or vacask (spectre netlist).'
 	@echo 'SCRIPT selects the gnuplot script for sim-view-xschem (default: plot_<CELL>, i.e. plot_<CELL>.gp).'
 	@echo 'SIZING_CELL selects the specs_/sizing_ script pair for the sizing target (default: __CELL__).'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
@@ -132,25 +131,20 @@ TB ?= $(CELL)_tb_tran
 # Override with: make <target> SCRIPT=<scriptname>
 SCRIPT ?= plot_$(CELL)
 
-# Simulator for sim-xschem: ngspice (SPICE netlist) or vacask (spectre netlist,
-# using the ported CMOS5L models in models/vacask/ihp-sg13cmos5l/).
-# Override with: make sim-xschem TB=<testbenchname> SIM=vacask
-SIM ?= ngspice
+# Simulator for sim-xschem: VACASK only (spectre netlist). Models come from the
+# PDK's own VACASK tree ($PDK_ROOT/$PDK/libs.tech/vacask) through the container's
+# default .vacaskrc.toml (PDK is exported above). models/vacask/ adds only the
+# svaricap patch (see scripts/vacask_patch_svaricap.py) ahead of it.
 REPO_ROOT := $(abspath $(MAKEFILE_DIR)/../..)
+# Fails if models/vacask/ (the svaricap patch) is stale against the live PDK.
+_SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
+	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
 
-ifeq ($(SIM),vacask)
-_NETLIST_TYPE := spectre
-_SIM_CMD := LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
-else
-_NETLIST_TYPE := spice
-_SIM_CMD := ngspice -b $(TB).spice
-endif
-
-sim-xschem: ## Run TB simulation with Xschem in batch mode (usage: make sim-xschem [TB=<testbenchname>] [SIM=ngspice|vacask])
+sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
-		xschem set netlist_type $(_NETLIST_TYPE); \
+		xschem set netlist_type spectre; \
 		set netlist_dir $(abspath $(XSCHEM_TB_DIR)/simulations); \
 		xschem save; \
 		write_data [save_params] $(abspath $(XSCHEM_TB_DIR)/simulations)/$(TB).save; \

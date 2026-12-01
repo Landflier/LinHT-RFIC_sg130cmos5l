@@ -1,45 +1,57 @@
 ---
 name: xschem-sim
-description: Simulate an Xschem testbench of a macro in batch mode with ngspice or VACASK (`make sim-xschem`), and read its results. Use when running, re-running or debugging a testbench simulation.
+description: Simulate an Xschem testbench of a macro in batch mode with VACASK (`make sim-xschem`), write VACASK control blocks, and read the raw results. Use when running, writing or debugging a testbench simulation.
 ---
 
-# Simulate an Xschem testbench
+# Simulate an Xschem testbench with VACASK
 
-Run every command through the `osic-container` skill. `<macro>` is a directory under `macros/`.
+The repo simulates with **VACASK only**. Run every command through the `osic-container` skill. `<macro>` is a directory under `macros/`.
 
 ## Steps
 
-1. **Pick the testbench and simulator.** Testbenches are `macros/<macro>/testbenches/xschem/<TB>.sch`.
-   - Find the analyses the testbench carries: `grep -n -E '\.control|analysis|spectre' <TB>.sch`. A testbench with a `.control` block runs on ngspice; one with only Spectre-syntax analyses runs on VACASK only.
-   - `SIM=vacask` works only where the macro Makefile defines `SIM` (`grep -n '^SIM' macros/<macro>/Makefile`). Today that is `pll_top` alone; elsewhere ngspice runs whatever you pass.
-   - Find netlist includes: `grep -n '\.include' <TB>.sch`. An include of `netlist/pex/<cell>_*_pex_<N>.spice` needs that PEX netlist first (`make magic-pex CELL=<cell> EXT_MODE=<N>` in the macro directory).
-
-   Done when you know the TB name, the simulator, and that every include exists.
+1. **Check the testbench.** Testbenches are `macros/<macro>/testbenches/xschem/<TB>.sch`. A VACASK testbench carries two `simulator_commands.sym` blocks with `simulator=vacask`: a model block (`include "sg13cmos5l_vacask_common.lib"` plus corner libs with `section=`) and a `control … endc` block with the analyses. Done when both blocks exist and every analysis the task needs is in the control block.
 
 2. **Run** from the macro directory:
 
    ```sh
-   make sim-xschem TB=<TB> [SIM=ngspice|vacask]
+   make sim-xschem TB=<TB>
    ```
 
-   Xschem netlists the testbench to `testbenches/xschem/simulations/<TB>.spice` (ngspice) or `<TB>.spectre` (VACASK), then runs the simulator there. Done when `make` exits 0.
+   Xschem netlists to `testbenches/xschem/simulations/<TB>.spectre`; VACASK runs there. The target first checks the svaricap patch against the live PDK (see Reference). Done when `make` exits 0.
 
-3. **Read the results.**
-   - `.meas` and `print` results from a `.control` block appear in the run log (for example `vgsp_at_vcm = 7.450587e-01`).
-   - Waveforms land in `testbenches/xschem/simulations/<TB>.raw`.
-   - `Warning: command 'plot' is not available during batch simulation` is expected and harmless.
+3. **Read the results.** VACASK names each raw file after its **analysis**, not the testbench (`analysis tran1 tran …` writes `tran1.raw`). Read it with VACASK's Python module, already on the container's `PYTHONPATH`:
 
-   Done when every quantity the task asked for is quoted with its unit, or the failure line is quoted.
+   ```python
+   from rawfile import rawread
+   r = rawread("tran1.raw").get(sweeps=1)   # sweeps=N: outer sweep levels
+   r.names                                  # attribute, not a method
+   for g in range(r.sweepGroups):
+       x = r.sweepData(g)["phdel"]          # swept variable's value
+       up = r[g, "up"]                      # vector of group g
+   ```
+
+   Done when every quantity the task asked for is quoted with its unit, or the failing netlist line is quoted.
+
+## Writing control blocks
+
+- Put every tunable value in `var` statements at the top of `control`. Netlist `parameters` are invisible to control-block expressions ("Variable or constant 'x' not defined"); `var` values are visible in both. One `var` statement cannot see its own other assignments: put dependent definitions on separate lines (`var fref=10e6` then `var T=1/fref`).
+- Sweep a circuit variable, never an instance parameter bound to an expression ("Failed to bind sweep parameters"): `sweep ph variable="phdel" from=… to=…`, with the instance using `delay=phd+phdel`.
+- `mode="lin" points=N` gives **N+1** points; use an even N to hit the midpoint.
+- `save default` in `tran` saves every hierarchical node (`x1:XREF:net5`, device internals). Raw files reach hundreds of MB (`pll_top/pdf_tb`: 389 MB); restrict saves on long transients: `save v('x1:RST')` (single quotes around hierarchical names, separator `:`).
+- Only `simulator_commands.sym` blocks are filtered by simulator. A `code.sym` block lands in every netlist whatever its `simulator=` says.
 
 ## Reference
 
-- `testbenches/xschem/simulations/` is gitignored; simulation outputs never enter a commit.
-- Approximate run times measured in the 2026.08 container: inverter DC sweep (ngspice) ≈ 1 s; `pll_top/pdf_tb` transient (VACASK) ≈ 120 s, which needs the long-run pattern from `osic-container`.
+- **Models:** the PDK's own VACASK tree, `$PDK_ROOT/ihp-sg13cmos5l/libs.tech/vacask/{models,osdi}`, found through the container's default `.vacaskrc.toml`. Corner sections: `mos_tt` (MOSlv/MOShv), `res_typ`, `dio_tt`; mismatch and statistical libraries ship alongside for Monte Carlo.
+- **Svaricap patch:** `models/vacask/ihp-sg13cmos5l/` holds an exact patched copy of the PDK's `sg13_hv_svaricap` libraries (VACASK rejects their `v(2,4)` terms, which the PDK multiplies by zero). `scripts/vacask_patch_svaricap.py` regenerates it; `make sim-xschem` stops with `stale VACASK svaricap patch` when the PDK moves, and the fix is to run the script and commit `models/vacask/`.
+- **Standard cells:** the PDK symbols carry `spectre_format`, and the netlister writes each cell's subcircuit into the netlist. A testbench includes no standard-cell library.
+- `testbenches/xschem/simulations/` is gitignored.
+- Run time in the 2026.11 container: `pll_top/pdf_tb` (42-point phase sweep of a transient) ≈ 105 s, so use the long-run pattern from `osic-container`.
 
 ## Gotchas
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
-- 2026-12-02: every `macros/inverter` testbench includes `netlist/pex/inverter_magic_pex_3.spice`; without it ngspice stops with `Could not find include file`. Run `make magic-pex CELL=inverter EXT_MODE=3` first (≈ 3 s). (Found writing this skill.)
-- 2026-12-02: `macros/pll_top` `pdf_tb` has no ngspice control block; with `SIM=ngspice` it fails with `No simulations run!`. Use `SIM=vacask`. (Found writing this skill.)
-- 2026-12-02: `SIM=vacask` on a template macro (`inverter`) silently runs ngspice, because only `pll_top`'s Makefile defines `SIM`. (Found writing this skill.)
+- 2026-12-02: on 2026.11 an `include "sg13cmos5l_stdcell.inc"` in the model block fails with `A model/subcircuit with name 'sg13cmos5l_nand2_1' already exists`, because the netlister now emits the cells itself. Remove the include. (Found moving to 2026.11.)
+- 2026-12-02: the PDK's `sg13_hv_svaricap` fails in VACASK with `Function 'v' not found`; it works only through the repo's `.vacaskrc.toml` (the Makefile passes it). Patched C–V matches ngspice to 0.000 % over −1.2…+1.2 V. (Found moving to 2026.11.)
+- 2026-12-02: the template example macros `inverter` and `counter` still run ngspice and are left as upstream examples; do not use them as VACASK references. (Repo decision.)

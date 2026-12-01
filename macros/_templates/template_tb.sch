@@ -136,8 +136,8 @@ tclcommand="
 set_sim_defaults
 
 # In the spectre netlist category, command #0 is VACASK. --extra-tomlfile adds
-# the repo's SG13CMOS5L .vacaskrc.toml (include=ported models, module=PDK OSDI)
-# so 'include sg13cmos5l_vacask_common.lib' resolves. LINHT_ROOT is exported by
+# the repo's .vacaskrc.toml, which puts the svaricap patch ahead of the PDK's
+# VACASK models (run make sim-xschem once if it reports the patch stale). LINHT_ROOT is exported by
 # the xschemrc; PDK_ROOT comes from sak-pdk.
 set sim(spectre,0,cmd) \{vacask --extra-tomlfile \\"$env(LINHT_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml\\" \\"$N\\"\}
 set sim(spectre,default) 0
