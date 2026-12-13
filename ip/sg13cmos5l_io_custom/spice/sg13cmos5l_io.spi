@@ -829,7 +829,12 @@ XRoff iovdd off sub! rppd l=12.9um w=0.5um
 .ends sg13cmos5l_Clamp_P20N0D
 
 * sg13cmos5l_IOPadAnalog
-.subckt sg13cmos5l_IOPadAnalog vss vdd iovss iovdd pad padres
+* padbare: the custom pad's unprotected Metal3 tap of pad (LEF/Verilog pin), a port
+* here so that Netgen LVS sees the same pin list as the layout (#23). Vpadbare ties
+* it to pad, as the Verilog model does (assign pad = padbare). Local fix to this
+* IHP-licensed file; not in the IHP original.
+.subckt sg13cmos5l_IOPadAnalog vss vdd iovss iovdd pad padres padbare
+Vpadbare padbare pad 0
 Xnclamp iovss iovdd pad sg13cmos5l_Clamp_N20N0D
 Xpclamp iovss iovdd pad sg13cmos5l_Clamp_P20N0D
 Xdcndiode iovss pad iovdd sg13cmos5l_DCNDiode

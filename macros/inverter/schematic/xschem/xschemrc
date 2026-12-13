@@ -22,6 +22,18 @@ if {![info exists PDK]} {
     source $env(PDK_ROOT)/$env(PDK)/libs.tech/xschem/xschemrc
 }
 
+# Repo root (nearest ancestor containing a 'macros/' dir), exported so VACASK
+# finds the svaricap patch via models/vacask/ihp-sg13cmos5l/.vacaskrc.toml
+if { ![info exists env(LINHT_ROOT)] } {
+  # 'file normalize' is essential: with a relative --rcfile path (as the macro
+  # Makefiles pass), 'file dirname' would collapse to "." and loop forever.
+  set _linht_root [file normalize [file dirname [info script]]]
+  while {$_linht_root ne {/} && ![file isdir [file join $_linht_root macros]]} {
+    set _linht_root [file dirname $_linht_root]
+  }
+  set ::env(LINHT_ROOT) $_linht_root
+}
+
 # Append a library path only if not already present.
 if {![llength [info commands append_xschem_library_path_unique]]} {
   proc append_xschem_library_path_unique {path} {
@@ -44,6 +56,19 @@ if {![llength [info commands append_xschem_library_path_unique]]} {
 # Add current directory to xschem library path
 append_xschem_library_path_unique [file dirname [info script]]
 append_xschem_library_path_unique [file join [file dirname [info script]] ../../testbenches/xschem]
+
+# Symbol libraries of all project macros
+foreach dir [glob -nocomplain -directory [file join [file dirname [info script]] ../../..] */schematic/xschem] {
+  append_xschem_library_path_unique $dir
+}
+# Shared template sheet and frame.sym live in macros/_templates
+append_xschem_library_path_unique [file join [file dirname [info script]] ../../.. _templates]
+
+# Open the shared project template sheet when xschem starts without a file
+set _template_sch [file normalize [file join [file dirname [info script]] ../../.. _templates/template_cell.sch]]
+if {[file exists $_template_sch]} {
+  set XSCHEM_START_WINDOW $_template_sch
+}
 
 # Pin the netlist directory to the simulations folder of the loaded schematic
 if {![llength [info commands pin_netlist_dir]]} {

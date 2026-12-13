@@ -10,8 +10,10 @@ Cell naming convention: `__CELL__` is the core cell; `__TOP__` is the wrapper
 cell (with substrate/guard-ring frame) that produces the final GDS and the
 views in `final/`.
 
-For a fully worked analog macro (schematics, testbenches, CACE
-characterization, verified layout), see [`macros/inverter/`](../inverter/).
+For a worked VACASK macro (sizing, schematics, testbench, CACE datasheet),
+see [`macros/pll_top/`](../pll_top/): testbench
+`testbenches/xschem/pdf_tb.sch`, CACE datasheet
+`verification/cace/pfd_top.yaml`.
 
 
 ## Directory Structure
@@ -75,11 +77,18 @@ characterization, verified layout), see [`macros/inverter/`](../inverter/).
    make sim-xschem TB=__CELL___tb_<analysis>
    ```
 
-   Testbenches export plot data with ngspice `wrdata` (with `set wr_vecnames`
-   and `set wr_singlescale`) into `scripts/plot_simulations/data/`. Derived
-   metrics belong in the ngspice control block (`meas`, `deriv()`, ...), not in
-   the plot scripts. Render the result plots with gnuplot (headless, SVG + PDF
-   into `scripts/plot_simulations/figures/`):
+   `make init-macro` copies the shared sheet `macros/_templates/template_tb.sch`
+   to `testbenches/xschem/__CELL___tb_op.sch`, the default `TB` of
+   `make sim-xschem` (VACASK model block, supply rails with `var vdd=` to set
+   per macro, and an `op` control block). Start further testbenches from the
+   same sheet. VACASK writes
+   one raw file per analysis (`analysis tran1 tran ...` writes `tran1.raw`)
+   into `testbenches/xschem/simulations/`. A Python script reads it with
+   `from vacask.rawfile import rawread`, reduces it to the derived metrics and
+   writes plain tables into `scripts/plot_simulations/data/` (see
+   `macros/pll_top/scripts/plot_simulations/pfd_char.py`). Render the result
+   plots with gnuplot (headless, SVG + PDF into
+   `scripts/plot_simulations/figures/`):
 
    ```sh
    make sim-view-xschem CELL=__CELL__

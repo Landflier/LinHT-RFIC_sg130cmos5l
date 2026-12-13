@@ -200,7 +200,7 @@ Infrastructure that is **not** built yet, roughly in the order it will be wanted
 - **Open/short de-embedding.** The port has its own parasitic inductance, and it is included
   in the result today. The paper's flow de-embeds it with open and short dummy structures.
   Until that exists, absolute L is slightly optimistic and small inductors are worse hit.
-- **The 2-port / π-model path.** For dropping the inductor into an ngspice or VACASK tank
+- **The 2-port / π-model path.** For dropping the inductor into a VACASK tank
   simulation you want a substrate-referenced 2-port and a lumped π extraction, not just a
   differential 1-port. The stackup already carries `SUBGND` (layer 210) for this; the GDS
   needs a ground polygon and the model needs two via ports.

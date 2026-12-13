@@ -17,9 +17,8 @@ TOP = sg13cmos5l_ip__bondpad_70x70
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 
@@ -97,7 +96,7 @@ klayout-drc: ## Run KLayout DRC of the CELL cell (usage: make klayout-drc [CELL=
 
 magic-drc: ## Run Magic DRC of the CELL cell (usage: make magic-drc [CELL=<cellname>])
 	mkdir -p $(DRC_RPT_DIR)
-	sak-drc.sh -d -m -f "*" -w $(DRC_RPT_DIR) $(GDS_DIR)/$(CELL).gds
+	sak-drc.sh -d -m -w $(DRC_RPT_DIR) $(GDS_DIR)/$(CELL).gds
 .PHONY: magic-drc
 # ================================================================================================
 

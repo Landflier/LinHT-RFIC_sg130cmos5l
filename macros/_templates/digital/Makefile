@@ -21,9 +21,8 @@ TOP = __TOP__
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 
@@ -74,7 +73,6 @@ SRC_DIR 		:= rtl
 NET_NL_DIR    	:= netlist/nl
 NET_PNL_DIR  	:= netlist/pnl
 NET_SPICE_DIR 	:= netlist/spice
-XSPICE_DIR  	:= netlist/xspice
 NET_PEX_DIR   	:= netlist/pex
 LIBRELANE_DIR 	:= flow/librelane
 FLOW_FINAL_DIR 	:= flow/final
@@ -115,7 +113,7 @@ help: ## Show this help message
 	@echo 'EXT_MODE defaults to 3 (full-RC). 1=C-decoupled, 2=C-coupled.'
 	@echo 'THRESHOLD/MINRES/MINDELAY are full-RC (EXT_MODE=3) extresist settings for magic-pex (defaults 10000 mOhm / 1000 mOhm / 1 ps).'
 	@echo 'WAVEFORM_VIEWER defaults to gtkwave. Use surfer to launch Surfer instead.'
-	@echo 'TB selects the Xschem testbench for sim-gl-xschem (default: <CELL>_tb_tran).'
+	@echo 'TB selects the Xschem testbench for sim-xschem (default: __CELL___tb_op).'
 	@echo 'SCRIPT selects the gnuplot script for sim-view-xschem (default: plot_<CELL>, i.e. plot_<CELL>.gp).'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
 	@echo 'FORCE=1 lets symbol-gl overwrite an existing symbol instead of refusing.'
@@ -143,9 +141,10 @@ lint-verilog-all: ## Lint all Verilog source files (__CELL__, __TOP__)
 
 
 # Simulation Targets
-# Testbench for the Xschem simulation targets (default: <CELL>_tb_tran)
+# Testbench for the Xschem simulation targets (default: __CELL___tb_op, which
+# init-macro copies from macros/_templates/template_tb.sch)
 # Override with: make <target> TB=<testbenchname>
-TB ?= $(CELL)_tb_tran
+TB ?= __CELL___tb_op
 # Plotting script for sim-view-xschem (default: plot_<CELL>)
 # Override with: make <target> SCRIPT=<scriptname>
 SCRIPT ?= plot_$(CELL)
@@ -184,31 +183,44 @@ sim-view-cocotb: ## View CELL cell cocotb simulation waveforms (usage: make sim-
 	fi
 .PHONY: sim-view-cocotb
 
-sim-gl-xschem: ## Run gate-level simulation of CELL cell with Xschem in batch mode (usage: make sim-gl-xschem [CELL=<cellname>] [TB=<testbenchname>])
+# Simulator for sim-xschem: VACASK only (spectre netlist). Models come from the
+# PDK's own VACASK tree ($PDK_ROOT/$PDK/libs.tech/vacask) through the container's
+# default .vacaskrc.toml (PDK is exported above). models/vacask/ adds only the
+# svaricap patch (see scripts/vacask_patch_svaricap.py) ahead of it.
+# Gate-level checking of the hardened netlist is sim-gl-cocotb; sim-xschem is for
+# testbenches built from PDK standard-cell symbols (the PDK symbols
+# carry spectre_format, so the netlister emits the cells).
+REPO_ROOT := $(abspath $(MAKEFILE_DIR)/../..)
+# Fails if models/vacask/ (the svaricap patch) is stale against the live PDK.
+_SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
+	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
+
+sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+	@test -f $(XSCHEM_TB_DIR)/$(TB).sch || { echo "ERROR: no testbench $(XSCHEM_TB_DIR)/$(TB).sch. Pass TB=<name> of a .sch in $(XSCHEM_TB_DIR)/, or start one from macros/_templates/template_tb.sch." >&2; exit 1; }
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
-		xschem set netlist_type spice; \
+		xschem set netlist_type spectre; \
 		set netlist_dir $(abspath $(XSCHEM_TB_DIR)/simulations); \
 		xschem save; \
 		write_data [save_params] $(abspath $(XSCHEM_TB_DIR)/simulations)/$(TB).save; \
 		xschem netlist \
 	' $(TB).sch
-	cd $(XSCHEM_TB_DIR)/simulations && ngspice -b $(TB).spice
-.PHONY: sim-gl-xschem
+	cd $(XSCHEM_TB_DIR)/simulations && $(_SIM_CMD)
+.PHONY: sim-xschem
 
 sim-view-xschem: ## Render Xschem simulation result plots with gnuplot into $(SIM_PLOT_DIR)/figures/ (usage: make sim-view-xschem [SCRIPT=<scriptname>])
 	cd $(SIM_PLOT_DIR) && gnuplot $(SCRIPT).gp
 .PHONY: sim-view-xschem
 
-sim-all: ## Simulate the macro (RTL Verilog + RTL/GL cocotb + GL Xschem for __TOP__)
+sim-all: ## Simulate the macro (RTL Verilog + RTL/GL cocotb for __TOP__)
 	$(MAKE) sim-rtl-verilog
 #	$(MAKE) sim-view-verilog
 	$(MAKE) sim-rtl-cocotb
 #	$(MAKE) sim-view-cocotb
 	$(MAKE) sim-gl-cocotb
 #	$(MAKE) sim-view-cocotb
-#	$(MAKE) sim-gl-xschem
+#	$(MAKE) sim-xschem TB=__CELL___tb_op
 .PHONY: sim-all
 # ================================================================================================
 
@@ -311,29 +323,18 @@ symbol-gl: ## Scaffold <CELL>.sym for a new macro, once, from the powered netlis
 	python3 $(SCRIPTS_DIR)/verilog2sym.py $(NET_PNL_DIR)/$(CELL).pnl.v $(XSCHEM_SCH_DIR)/$(CELL).sym $(if $(FORCE),--force)
 .PHONY: symbol-gl
 
-symbol-check: ## Check <CELL>.sym against the powered netlist ports, runs inside generate-xspice (usage: make symbol-check [CELL=<cellname>])
+symbol-check: ## Check <CELL>.sym against the powered netlist ports (usage: make symbol-check [CELL=<cellname>])
 	python3 $(SCRIPTS_DIR)/verilog2sym.py $(NET_PNL_DIR)/$(CELL).pnl.v $(XSCHEM_SCH_DIR)/$(CELL).sym --check
 .PHONY: symbol-check
 # ================================================================================================
 
 
-# Generate XSPICE Target
-generate-xspice: ## Generate XSPICE model from the LibreLane-extracted SPICE netlist
-	$(MAKE) symbol-check CELL=$(TOP)
-	mkdir -p $(XSPICE_DIR)
-	python3 $(SCRIPTS_DIR)/spi2xspice.py $(PDK_ROOT)/$(PDK)/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p50V_25C.lib -io_time=500p -time=50p -idelay=5p -odelay=50p -cload=250f $(NET_SPICE_DIR)/${TOP}.spice $(XSPICE_DIR)/${TOP}.xspice
-	sak-pin-reorder.py $(XSCHEM_SCH_DIR)/${TOP}.sym $(XSPICE_DIR)/${TOP}.xspice --format xspice
-.PHONY: generate-xspice
-# ================================================================================================
-
-
 # Build Targets
-build-top: ## Build macro (run LibreLane with KLayout & Magic DRC checks, copy reports, copy final files, copy netlists, generate XSPICE model, copy render, and render final GDS)
+build-top: ## Build macro (run LibreLane with KLayout & Magic DRC checks, copy reports, copy final files, copy netlists, copy render, and render final GDS)
 	$(MAKE) librelane
 	$(MAKE) copy-reports
 	$(MAKE) copy-final
 	$(MAKE) copy-netlist
-	$(MAKE) generate-xspice
 	$(MAKE) copy-render
 	$(MAKE) render-gds
 #	$(MAKE) librelane-openroad
@@ -368,22 +369,22 @@ klayout-pex: ## Run Parasitic Extraction with KPEX on the final GDS (usage: make
 	fi
 	mkdir -p $(NET_PEX_DIR)
 	$(MAKE) symbol-pex CELL=$(CELL)
-	PDK_UNDERSCORED=$$(echo $$PDK | sed -e 's/-/_/g'); \
 	case $(EXT_MODE) in \
 		1) echo "WARNING: KPEX does not support C-decoupled (C) mode yet, using C-coupled (CC) mode instead."; KPEX_MODE=CC ;; \
 		2) KPEX_MODE=CC ;; \
 		3) KPEX_MODE=RC ;; \
 		*) echo "Invalid EXT_MODE: $(EXT_MODE). Use 1, 2, or 3."; exit 1;; \
 	esac; \
-	kpex \
-	--pdk $$PDK_UNDERSCORED \
+	kpex extract \
+	--pdk $(PDK) \
 	--cell $(CELL) \
 	--schematic $(NET_SPICE_DIR)/$(CELL).spice \
 	--gds $(LAY_DIR)/$(CELL).gds \
 	--magic \
-	--magic_mode $$KPEX_MODE \
-	--out_dir $(NET_PEX_DIR) \
-	--out_spice $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	--magic-mode $$KPEX_MODE \
+	--magicrc $(PDK_ROOT)/$(PDK)/libs.tech/magic/$(PDK).magicrc \
+	--out-dir $(NET_PEX_DIR) \
+	--out-netlist $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 #	--2.5D
 #	--mode $$KPEX_MODE
 	sed -i 's/$(CELL)/$(CELL)_pex/g' $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
@@ -396,6 +397,7 @@ klayout-pex: ## Run Parasitic Extraction with KPEX on the final GDS (usage: make
 		echo "No symbol $(XSCHEM_SCH_DIR)/$(CELL)_pex.sym found, skipping pin reorder."; \
 	fi
 	python3 $(SCRIPTS_DIR)/check_pex_ports.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	python3 $(REPO_ROOT)/scripts/pex_to_vacask.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 .PHONY: klayout-pex
 
 magic-pex: ## Run Parasitic Extraction with Magic on the final GDS (usage: make magic-pex [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>])
@@ -434,7 +436,7 @@ all: ## Lint, build, verify and simulate the macro
 clean: ## Delete all generated files and folders (LibreLane runs, final, netlists, render, reports, simulation and FPGA outputs)
 	rm -rf $(LIBRELANE_DIR)/runs $(FLOW_FINAL_DIR)
 	rm -rf $(FINAL_DIR)
-	rm -rf $(NET_NL_DIR) $(NET_PNL_DIR) $(NET_SPICE_DIR) $(XSPICE_DIR) $(NET_PEX_DIR)
+	rm -rf $(NET_NL_DIR) $(NET_PNL_DIR) $(NET_SPICE_DIR) $(NET_PEX_DIR)
 	rm -rf $(RENDER_IMG_DIR)
 	rm -rf $(REPORT_DIR)
 	rm -rf $(XSCHEM_SCH_DIR)/simulations $(XSCHEM_TB_DIR)/simulations

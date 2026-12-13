@@ -14,8 +14,8 @@
 #
 # The SG13G2 gm/ID lookup tables (.mat) are shared repo-wide in
 # <repo>/scripts/sizing/data/ — do not copy them into the macro.
-# See macros/inverter/scripts/sizing/ for a complete, worked example of this
-# structure.
+# See macros/pll_top/scripts/sizing/ (specs_pfd.py + sizing_pfd.py) for a
+# worked example of this structure.
 # ============================================
 
 # Imports

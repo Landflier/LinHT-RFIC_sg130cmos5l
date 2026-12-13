@@ -19,7 +19,6 @@ Related documents:
 | Power-distribution rules | [flow/librelane/pdn_cfg.tcl](../flow/librelane/pdn_cfg.tcl)                         |
 | Timing constraints       | [flow/librelane/chip_top.sdc](../flow/librelane/chip_top.sdc)                       |
 | Cocotb testbench         | [testbenches/cocotb/chip_top_tb.py](../testbenches/cocotb/chip_top_tb.py)           |
-| Xschem mixed-signal TB   | [testbenches/xschem/chip_top_tb_tran.sch](../testbenches/xschem/chip_top_tb_tran.sch) |
 | Build automation         | [Makefile](../Makefile) (see `make help`)                                           |
 
 ## Overview

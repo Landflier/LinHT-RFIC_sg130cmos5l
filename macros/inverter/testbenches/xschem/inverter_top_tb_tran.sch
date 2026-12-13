@@ -104,155 +104,153 @@ N 1200 -780 1320 -780 {lab=vout3}
 N 1200 -780 1200 -540 {lab=vout3}
 N 1160 -940 1160 -580 {lab=vout4}
 N 1160 -940 1320 -940 {lab=vout4}
-C {devices/code_shown.sym} 60 -1410 0 0 {name=NGSPICE
-only_toplevel=true 
-value="
-.include ../../../netlist/pex/inverter_top_magic_pex_3.spice
-.param VDD=1.5
-.csparam VDD=VDD
-.param Vcm=VDD/2
-.temp 27
-.param Cload=10p
-.param Rload=1k
-.options savecurrents klu method=gear reltol=1e-4 abstol=1e-15 gmin=1e-15
-.control
-
-save all
-
-* Operating Point Analysis
-op
-remzerovec
-write @schname\\\\.raw
-set appendwrite
-
-* Transient Analysis
-tran 1u 5m
-write @schname\\\\.raw
-
-* Plotting
-plot vin vout1 vout2 vout3 vout4
-plot i(VDD)
-
-* Measurements
-meas tran vin_peak MAX v(vin)
-meas tran vout_peak MAX v(vout1)
-
-let Adm = vout_peak / vin_peak
-let Adm_dB = vdb(Adm)
-print Adm_dB
-
-meas tran vout_pp_max MAX v(vout1)
-meas tran vout_pp_min MIN v(vout1)
-let vout_pp = vout_pp_max - vout_pp_min
-print vout_pp
-
-* Write Data
-unset appendwrite
-set wr_vecnames
-set wr_singlescale
-wrdata ../plot_simulations/data/@schname\\\\.txt
-+ v(vin) v(vout1) v(vout2) v(vout3) v(vout4)
-
-*quit
-.endc
-"}
-C {devices/launcher.sym} 1720 -1330 0 0 {name=h2
-descr="Simulate" 
-tclcommand="xschem save; xschem netlist; file mkdir $netlist_dir; write_data [save_params] $netlist_dir/[file rootname [file tail [xschem get current_name]]].save; xschem simulate"
-}
 C {title-3.sym} 0 0 0 0 {name=l2 author="Simon Dorrer" rev=1.0 lock=true}
-C {devices/launcher.sym} 1720 -1210 0 0 {name=h1
-descr="Load waves" 
-tclcommand="xschem raw_read $netlist_dir/[file rootname [file tail [xschem get current_name]]].raw tran"
-}
-C {devices/launcher.sym} 1720 -1270 0 0 {name=h3
-descr="Annotate OP" 
-tclcommand="set show_hidden_texts 1; xschem annotate_op"
-}
-C {devices/vsource.sym} 1000 -850 0 0 {name=VDD value=\{VDD\}}
+C {devices/vsource.sym} 1000 -850 0 0 {name=VDD value="dc=vdd"}
 C {devices/gnd.sym} 1000 -780 0 0 {name=l3 lab=GND}
 C {vdd.sym} 1000 -920 0 0 {name=l7 lab=VDD}
 C {devices/lab_pin.sym} 1520 -460 0 1 {name=l12 sig_type=std_logic lab=vout1}
-C {devices/vsource.sym} 760 -410 0 1 {name=vsine spice_ignore=False value="sin(\{Vcm\} 10m 1k)"
+C {devices/vsource.sym} 760 -410 0 1 {name=vsine spice_ignore=False value="type=\\\"sine\\\" sinedc=vcm ampl=10m freq=1k"
 }
 C {devices/lab_pin.sym} 700 -460 0 0 {name=l22 sig_type=std_logic lab=vin}
 C {devices/gnd.sym} 760 -360 0 0 {name=l26 lab=GND}
-C {devices/code_shown.sym} 1980 -1330 0 0 {name=MODEL only_toplevel=true
-format="tcleval( @value )"
-value="
-.lib cornerMOSlv.lib mos_tt
-.lib cornerMOShv.lib mos_tt
-.lib cornerRES.lib res_typ
-.lib cornerDIO.lib dio_tt
-"}
 C {vdd.sym} 1000 -680 0 0 {name=l4 lab=VDD}
 C {capa.sym} 1320 -410 0 0 {name=C1
 m=1
-value=\{Cload\}
+value=cload
 footprint=1206
 device="ceramic capacitor"
 }
 C {res.sym} 1440 -410 0 0 {name=R1
-value=\{Rload\}
+value=rload
 footprint=1206
 device=resistor
 m=1
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {devices/gnd.sym} 1320 -360 0 0 {name=l5 lab=GND}
 C {devices/gnd.sym} 1440 -360 0 0 {name=l6 lab=GND}
 C {inverter_top.sym} 1000 -1180 0 0 {name=x2
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {inverter_top_pex.sym} 1360 -1180 0 0 {name=x3
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {devices/gnd.sym} 1000 -360 0 0 {name=l8 lab=GND}
 C {devices/lab_pin.sym} 1520 -620 0 1 {name=l1 sig_type=std_logic lab=vout2}
 C {capa.sym} 1320 -570 0 0 {name=C2
 m=1
-value=\{Cload\}
+value=cload
 footprint=1206
 device="ceramic capacitor"
 }
 C {res.sym} 1440 -570 0 0 {name=R2
-value=\{Rload\}
+value=rload
 footprint=1206
 device=resistor
 m=1
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {devices/gnd.sym} 1320 -520 0 0 {name=l9 lab=GND}
 C {devices/gnd.sym} 1440 -520 0 0 {name=l10 lab=GND}
 C {devices/lab_pin.sym} 1520 -780 0 1 {name=l11 sig_type=std_logic lab=vout3}
 C {capa.sym} 1320 -730 0 0 {name=C3
 m=1
-value=\{Cload\}
+value=cload
 footprint=1206
 device="ceramic capacitor"
 }
 C {res.sym} 1440 -730 0 0 {name=R3
-value=\{Rload\}
+value=rload
 footprint=1206
 device=resistor
 m=1
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {devices/gnd.sym} 1320 -680 0 0 {name=l13 lab=GND}
 C {devices/gnd.sym} 1440 -680 0 0 {name=l14 lab=GND}
 C {devices/lab_pin.sym} 1520 -940 0 1 {name=l15 sig_type=std_logic lab=vout4}
 C {capa.sym} 1320 -890 0 0 {name=C4
 m=1
-value=\{Cload\}
+value=cload
 footprint=1206
 device="ceramic capacitor"
 }
 C {res.sym} 1440 -890 0 0 {name=R4
-value=\{Rload\}
+value=rload
 footprint=1206
 device=resistor
 m=1
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {devices/gnd.sym} 1320 -840 0 0 {name=l16 lab=GND}
 C {devices/gnd.sym} 1440 -840 0 0 {name=l17 lab=GND}
 C {inverter_top.sym} 1000 -520 0 0 {name=x1}
-C {devices/code_shown.sym} 1650 -1430 0 0 {name=SAVE only_toplevel=true
-format="tcleval( @value )"
+C {simulator_commands.sym} 1980 -1330 0 0 {name=Libs_Vacask
+simulator=vacask
+only_toplevel=false
 value="
-.include [file rootname [file tail [xschem get schname]]].save
+include \\"sg13cmos5l_vacask_common.lib\\"
+include \\"cornerMOSlv.lib\\" section=mos_tt
+include \\"cornerMOShv.lib\\" section=mos_tt
+include \\"cornerRES.lib\\" section=res_typ
+include \\"cornerDIO.lib\\" section=dio_tt
 "}
+C {simulator_commands.sym} 60 -1410 0 0 {name=Script_VACASK
+simulator=vacask
+only_toplevel=false
+value="
+// Sources, R and C are schematic symbols; Xschem adds their VACASK models.
+// Values in 'var' are visible to the netlist and to the control block;
+// netlist 'parameters' are not visible in control.
+
+control
+  var vdd=1.5
+  var vcm=vdd/2 cload=10p rload=1k
+  options temp=27 reltol=1e-4 abstol=1e-15
+  save default
+  analysis op1 op
+  // 10 mV, 1 kHz sine around vcm, five periods (raw: tran_top.raw).
+  analysis tran_top tran stop=5m step=1u maxstep=1u
+endc
+"}
+C {launcher.sym} 1720 -1330 0 0 {name=h7
+descr=SimulateVACASK
+tclcommand="
+# Setup the default simulation commands if not already set up
+# for example by already launched simulations.
+set_sim_defaults
+
+# In the spectre netlist category, command #0 is VACASK. --extra-tomlfile adds
+# the repo's .vacaskrc.toml, which puts the svaricap patch ahead of the PDK's
+# VACASK models (run make sim-xschem once if it reports the patch stale). LINHT_ROOT is exported by
+# the xschemrc; PDK_ROOT comes from sak-pdk.
+set sim(spectre,0,cmd) \{vacask --extra-tomlfile \\"$env(LINHT_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml\\" \\"$N\\"\}
+set sim(spectre,default) 0
+
+# Switch the *internal* netlist type. simulate reads [xschem get netlist_type]
+# (not the Tcl var), so 'set netlist_type' alone would netlist as spectre but
+# still run the default spice simulator. 'xschem set' updates both.
+xschem set netlist_type spectre
+
+# Create FET/BIP .save file for operating-point annotation
+file mkdir $netlist_dir
+write_data [save_params] $netlist_dir/[file rootname [file tail [xschem get current_name]]].save
+
+# run netlist and simulation
+xschem netlist
+simulate
+"}
+C {devices/launcher.sym} 1720 -1270 0 0 {name=h3
+descr="OP annotate"
+tclcommand="
+# VACASK names each raw file after its analysis: 'analysis op1 op' writes op1.raw
+xschem annotate_op $netlist_dir/op1.raw
+"
+}
+C {devices/launcher.sym} 1720 -1210 0 0 {name=h4
+descr="Load waves"
+tclcommand="
+# VACASK names each raw file after its analysis.
+xschem raw_read $netlist_dir/tran_top.raw tran
+"
+}

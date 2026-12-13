@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Simon Dorrer and Harald Pretl
 # SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
 # Author: Simon Dorrer
-# Description: AC and DC plots for the inverter macro based on ngspice exports.
+# Description: AC and DC plots for the inverter macro based on VACASK raw files
+#              (make sim-xschem TB=inverter_tb_ac_ol and TB=inverter_tb_dc_vout first).
 # Created: 06.05.2026
 # Last Modified: 06.05.2026
 # ============================================
@@ -10,7 +11,7 @@
 # Imports
 import numpy as np
 import matplotlib.pyplot as plt
-import ngspice2python as ng
+import vacask2python as vc
 from pathlib import Path
 # ============================================
 
@@ -37,23 +38,20 @@ plt.rcParams.update({
 def main():
     # Resolve data and output paths relative to this script
     script_dir = Path(__file__).resolve().parent
-    data_dir = script_dir / "data"
     figures_dir = script_dir / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------
-    # 1. Load ngspice open-loop AC simulation data
+    # 1. Load VACASK open-loop AC simulation data (analysis ac_ol)
     # ------------------------------------------------------------------
-    ngspice_file = data_dir / "inverter_tb_ac_ol.txt"
-
-    data_frequency = ng.loadngspicecol(str(ngspice_file), "frequency")
-    frequency = data_frequency[0::2]
-
-    data_mag_dB = ng.loadngspicecol(str(ngspice_file), "v(Aol_dB)")
-    mag_dB = data_mag_dB[0::2]
-
-    data_phase = ng.loadngspicecol(str(ngspice_file), "v(Aol_arg)")
-    phase_deg = data_phase[0::2]
+    frequency, v_out, v_in = vc.loadvacask("ac_ol.raw", "frequency", "vout", "vin")
+    frequency = np.real(frequency)
+    Aol = v_out / v_in
+    mag_dB = 20 * np.log10(np.abs(Aol))
+    # Continuous phase, starting near +180 deg for the inverting stage
+    phase_deg = np.degrees(np.unwrap(np.angle(Aol)))
+    if phase_deg[0] < 0:
+        phase_deg = phase_deg + 360
 
     # ------------------------------------------------------------------
     # 2. Bode Plot (AC)
@@ -159,12 +157,9 @@ def main():
                header="frequency,Aol_dB,Aol_arg", delimiter=",")
 
     # ------------------------------------------------------------------
-    # 4. Load ngspice DC simulation data
+    # 4. Load VACASK DC sweep data (analysis dc_vout)
     # ------------------------------------------------------------------
-    ngspice_file_dc = data_dir / "inverter_tb_dc_vout.txt"
-
-    vin = ng.loadngspicecol(str(ngspice_file_dc), "v(vin)")
-    vout = ng.loadngspicecol(str(ngspice_file_dc), "v(vout)")
+    vin, vout = (np.real(v) for v in vc.loadvacask("dc_vout.raw", "vin", "vout"))
 
     # Local slope dVout/dVin (numerical derivative)
     gain = np.gradient(vout, vin)

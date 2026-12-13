@@ -38,6 +38,7 @@ when enable = 0.
 """
 
 import os
+import sys
 import logging
 from pathlib import Path
 
@@ -46,7 +47,7 @@ from cocotb.clock import Clock
 from cocotb.triggers import Timer, RisingEdge, ClockCycles
 from cocotb.handle import Immediate
 from cocotb.types import LogicArray, Range
-from cocotb_tools.runner import get_runner
+from cocotb_tools.runner import get_results, get_runner
 
 sim      = os.getenv("SIM", "icarus")
 pdk_root = os.getenv("PDK_ROOT", Path("~/.ciel").expanduser())
@@ -349,7 +350,7 @@ def chip_top_runner():
 
     plusargs = []
 
-    runner.test(
+    return runner.test(
         hdl_toplevel=hdl_toplevel,
         test_module="chip_top_tb",
         plusargs=plusargs,
@@ -358,4 +359,7 @@ def chip_top_runner():
 
 
 if __name__ == "__main__":
-    chip_top_runner()
+    # The runner returns normally even when a test fails; exit non-zero on a
+    # failed or missing test so make (sim-all, build-<macro>) stops.
+    num_tests, num_failed = get_results(chip_top_runner())
+    sys.exit(1 if num_failed or num_tests == 0 else 0)

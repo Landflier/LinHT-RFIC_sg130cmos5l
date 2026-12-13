@@ -23,9 +23,8 @@ TOP = chip_top
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 
@@ -82,7 +81,6 @@ XSCHEM_TB_DIR   		:= testbenches/xschem
 COCOTB_DIR      		:= testbenches/cocotb
 LAY_DIR         		:= layout
 SCRIPTS_DIR     		:= scripts
-SIM_PLOT_DIR    		:= testbenches/xschem/plot_simulations
 RENDER_IMG_DIR  		:= render/img
 SRC_DIR         		:= rtl
 IP_DIR          		:= ip
@@ -107,7 +105,7 @@ FLOW_FINAL_DIR  		:= flow/final
 
 # Help Target
 help: ## Show this help message
-	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [PEX_MERGED_PINS="<pin> ..."] [EV_PRECISION=<digits>] [WAVEFORM_VIEWER=<gtkwave|surfer>] [TB=<testbenchname>] [SCRIPT=<scriptname>] [VERSION=<version>] [OPEN_ARGS=<options>]'
+	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [PEX_MERGED_PINS="<pin> ..."] [EV_PRECISION=<digits>] [WAVEFORM_VIEWER=<gtkwave|surfer>] [VERSION=<version>] [OPEN_ARGS=<options>]'
 	@echo ''
 	@echo 'Available targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -119,8 +117,6 @@ help: ## Show this help message
 	@echo 'PEX_MERGED_PINS defaults to IOVSS. Lists the supply pins that the flat extraction merges, they are dropped from the generated PEX symbol.'
 	@echo 'EV_PRECISION defaults to 5 significant digits for Xschem ev function.'
 	@echo 'WAVEFORM_VIEWER defaults to gtkwave. Use surfer to launch Surfer instead.'
-	@echo 'TB selects the Xschem testbench for sim-gl-xschem (default: <CELL>_tb_tran).'
-	@echo 'SCRIPT selects the plotting script for sim-view-xschem (default: plot_<CELL>).'
 	@echo 'VERSION defaults to $(VERSION). Used by the release target.'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
 .PHONY: help
@@ -168,13 +164,6 @@ init-submodule: ## Initialize a submodule cell inside an existing macro (usage: 
 
 
 # Simulation Targets
-# Testbench for the Xschem simulation targets (default: <CELL>_tb_tran)
-# Override with: make <target> TB=<testbenchname>
-TB ?= $(CELL)_tb_tran
-# Plotting script for sim-view-xschem (default: plot_<CELL>)
-# Override with: make <target> SCRIPT=<scriptname>
-SCRIPT ?= plot_$(CELL)
-
 sim-rtl-cocotb: ## Run RTL simulation of CELL cell with cocotb (usage: make sim-rtl-cocotb [CELL=<cellname>])
 	cd $(COCOTB_DIR) && python3 $(CELL)_tb.py
 .PHONY: sim-rtl-cocotb
@@ -193,27 +182,9 @@ sim-view-cocotb: ## View CELL cell cocotb simulation waveforms (usage: make sim-
 	fi
 .PHONY: sim-view-cocotb
 
-sim-gl-xschem: ## Run gate-level simulation of CELL cell with Xschem in batch mode (usage: make sim-gl-xschem [CELL=<cellname>] [TB=<testbenchname>])
-	mkdir -p $(XSCHEM_TB_DIR)/simulations
-	mkdir -p $(SIM_PLOT_DIR)/data
-	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
-		xschem set netlist_type spice; \
-		set netlist_dir $(abspath $(XSCHEM_TB_DIR)/simulations); \
-		xschem save; \
-		write_data [save_params] $(abspath $(XSCHEM_TB_DIR)/simulations)/$(TB).save; \
-		xschem netlist \
-	' $(TB).sch
-	cd $(XSCHEM_TB_DIR)/simulations && ngspice -b $(TB).spice
-.PHONY: sim-gl-xschem
-
-sim-view-xschem: ## Plot Xschem simulation results (usage: make sim-view-xschem [SCRIPT=<scriptname>])
-	SHOW_PLOTS=1 python3 $(SIM_PLOT_DIR)/$(SCRIPT).py
-.PHONY: sim-view-xschem
-
-sim-all: ## Simulate the chip (RTL/GL cocotb + GL Xschem)
+sim-all: ## Simulate the chip (RTL and gate-level cocotb)
 	$(MAKE) sim-rtl-cocotb
 	$(MAKE) sim-gl-cocotb
-	$(MAKE) sim-gl-xschem
 .PHONY: sim-all
 # ================================================================================================
 
@@ -568,14 +539,14 @@ release: ## Copy the gds, netlist files and chip renders to the release folder (
 regression: ## Regression test target for IIC-OSIC-TOOLS
 # 	Analog macro: inverter (Xschem + CACE + DRC/LVS/PEX + build-top)
 	$(MAKE) -C $(MACROS_DIR)/inverter sim-xschem TB=inverter_tb_dc_vout
-# 	ONE CACE run: the lightweight AC VDD sweep (no Monte-Carlo) to keep runtime short.
-	cd $(MACROS_DIR)/inverter/verification/cace && cace inverter.yaml -p ac_params && rm -rf _runs _docs netlist
+# 	ONE CACE run (VACASK tool): the lightweight AC corner sweep (no Monte-Carlo) to keep runtime short.
+	$(MAKE) -C $(MACROS_DIR)/inverter sim-cace CACE_PARAMS=ac_params
 # 	KLayout & Magic DRC, LVS and PEX of the inverter_top cell.
 	$(MAKE) -C $(MACROS_DIR)/inverter klayout-verify CELL=inverter_top
 	$(MAKE) -C $(MACROS_DIR)/inverter magic-verify CELL=inverter_top
 	$(MAKE) -C $(MACROS_DIR)/inverter build-top
 
-# 	Digital macro: counter (Verilator, Icarus, cocotb, yosys/FPGA, LibreLane, xspice)
+# 	Digital macro: counter (Verilator, Icarus, cocotb, yosys/FPGA, LibreLane, VACASK gate level)
 	$(MAKE) -C $(MACROS_DIR)/counter lint-verilog-all
 	$(MAKE) -C $(MACROS_DIR)/counter sim-rtl-verilog
 	$(MAKE) -C $(MACROS_DIR)/counter sim-rtl-cocotb
@@ -583,17 +554,25 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 # 	librelane-magicdrc: full RTL-to-GDS. KLayout DRC skipped for runtime.
 	$(MAKE) -C $(MACROS_DIR)/counter librelane-magicdrc
 	$(MAKE) -C $(MACROS_DIR)/counter copy-final
-# 	Gate-level flows that depend on the LibreLane outputs above.
+	$(MAKE) -C $(MACROS_DIR)/counter copy-netlist
+# 	Gate-level flows that depend on the LibreLane outputs above (sim-gl-xschem: VACASK, transistor-level cells).
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-cocotb
-	$(MAKE) -C $(MACROS_DIR)/counter generate-xspice
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-xschem
 
-# 	Top-level assembly
-	$(MAKE) init-submodules
+# 	Top-level assembly. No final/ of the IPs and the example macros is committed, so the
+# 	steps above and build-logos (both logos) produce every view the chip config reads.
+# 	init-submodules is not run: .gitmodules names flow/artistic, but no git submodule
+# 	commit is recorded (the path is gitignored), so the step does nothing in a clone,
+# 	and git cannot run in a worktree mounted into the container.
 	$(MAKE) build-bondpad
-	$(MAKE) -C $(IP_DIR)/sg13cmos5l_ip__jku all
+	$(MAKE) build-logos
+# 	Chip RTL: cocotb reads the .vh stubs of the inverter, the bondpad and both logos.
+	$(MAKE) sim-rtl-cocotb
 # 	librelane-nodrc: full RTL-to-GDS. DRC is skipped for runtime.
 	$(MAKE) librelane-nodrc
+# 	Chip gate level: cocotb on the hardened netlist (the VACASK-only flow has no chip-level Xschem testbench).
+	$(MAKE) copy-netlist
+	$(MAKE) sim-gl-cocotb
 .PHONY: regression
 # ================================================================================================
 
@@ -606,7 +585,6 @@ clean: ## Delete all generated chip top-level files and folders (LibreLane runs,
 	rm -rf $(RENDER_IMG_DIR)
 	rm -rf $(DRC_RPT_DIR) $(LVS_RPT_DIR) $(REPORT_DIR)
 	rm -rf $(XSCHEM_SCH_DIR)/simulations $(XSCHEM_TB_DIR)/simulations
-	rm -rf $(SIM_PLOT_DIR)/data $(SIM_PLOT_DIR)/figures $(SIM_PLOT_DIR)/__pycache__
 	rm -rf $(COCOTB_DIR)/sim_build
 	rm -rf $(SCRIPTS_DIR)/__pycache__ $(COCOTB_DIR)/__pycache__ $(PACKAGING_DIR)/scripts/__pycache__
 	rm -rf $(PACKAGING_RENDER_DIR)

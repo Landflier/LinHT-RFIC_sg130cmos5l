@@ -30,6 +30,26 @@ sim_build/
 /macros/*/testbenches/xschem/simulations
 /macros/*/flow/final
 /macros/*/fpga/*/build/
+
+# Build outputs of the upstream example macros and of the IPs. `make regression`
+# regenerates them, in order, before the chip LibreLane run reads them, so none
+# is committed. pll_top commits its sign-off outputs and is not listed here.
+/ip/sg13cmos5l_ip__*/final/
+/ip/sg13cmos5l_ip__*/verification/
+/macros/inverter/final/
+/macros/inverter/netlist/
+/macros/inverter/render/img/
+/macros/inverter/verification/drc/
+/macros/inverter/verification/lvs/
+/macros/inverter/verification/cace/results/
+/macros/counter/final/
+/macros/counter/netlist/
+/macros/counter/render/img/
+/macros/counter/verification/
+# Chip netlists that copy-netlist takes from flow/final/ (itself ignored).
+/netlist/spice/
+/netlist/pnl/
+/netlist/nl/
 /.llm/
 /.claude/settings.local.json
 

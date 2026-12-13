@@ -1,7 +1,7 @@
 # ihp-sg13cmos5l __NAME__ macro (digital)
 
 > [!IMPORTANT]
-> This repository requires the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) container with tag `2026.05` or later.
+> This repository requires the [IIC-OSIC-TOOLS](https://github.com/iic-jku/IIC-OSIC-TOOLS) container with tag `2026.11` or later.
 
 **TODO(__NAME__):** one-paragraph description of the macro (function, key specs,
 pointer to the relevant section of `doc/design_plan.md`).
@@ -11,9 +11,11 @@ top-level wrapper hardened by LibreLane. The template RTL contains a
 placeholder heartbeat register so the lint/sim/hardening flow is runnable
 before the real design lands.
 
-For a fully worked digital macro (RTL, cocotb + Verilog testbenches, FPGA
-target, LibreLane hardening, XSPICE generation), see
-[`macros/counter/`](../counter/).
+[`macros/counter/`](../counter/) is the worked digital example on
+IIC-OSIC-TOOLS 2026.11: RTL, cocotb and Verilog testbenches, LibreLane config,
+and a VACASK gate-level Xschem testbench on the hardened netlist
+(`make sim-gl-xschem`). The template simulates with VACASK only and checks
+gate level with cocotb.
 
 
 ## Directory Structure
@@ -23,17 +25,17 @@ target, LibreLane hardening, XSPICE generation), see
 ├─ 📁 final/                    # hardened views (make build-top -> copy-final)
 ├─ 📁 flow/
 │  └─ 📁 librelane/             # config.yaml, SDC files, pin_order.cfg
-├─ 📁 netlist/                  # nl/pnl/spice/xspice netlists
+├─ 📁 netlist/                  # nl/pnl/spice netlists
 ├─ 📁 render/
 │  └─ 📁 img/                   # rendered layout images
 ├─ 📁 rtl/                      # constants.sv, __CELL__.sv, __TOP__.sv
 ├─ 📁 schematic/
-│  └─ 📁 xschem/                # __TOP__.sym for mixed-signal (XSPICE) use
-├─ 📁 scripts/                  # lay2img.py, spi2xspice.py, reorder_xspice_pins.py
+│  └─ 📁 xschem/                # __TOP__.sym (make symbol-gl, symbol-check)
+├─ 📁 scripts/                  # lay2img.py, verilog2sym.py, check_pex_ports.py
 ├─ 📁 testbenches/
 │  ├─ 📁 cocotb/                # __TOP___tb.py (RTL + gate-level)
 │  ├─ 📁 verilog/               # __TOP___tb.sv (Icarus)
-│  └─ 📁 xschem/                # gate-level XSPICE testbench
+│  └─ 📁 xschem/                # VACASK testbenches (make sim-xschem)
 ├─ 📁 verification/             # reports copied from the LibreLane run
 ├─ Makefile
 └─ README.md
@@ -67,13 +69,22 @@ target, LibreLane hardening, XSPICE generation), see
    ```
 
 4. **Gate-level checks** — re-run the cocotb testbench against the hardened
-   netlist, and (optionally) generate the XSPICE model for mixed-signal
-   top-level simulation:
+   netlist, and check the Xschem symbol against its ports:
 
    ```sh
    make sim-gl-cocotb
-   make generate-xspice
-   make sim-gl-xschem
+   make symbol-check
+   ```
+
+   For a transistor-level check, build an Xschem testbench from PDK
+   standard-cell symbols under `testbenches/xschem/` (`make init-macro`
+   puts the starter `__CELL___tb_op.sch` there, the default `TB`) and simulate it with
+   VACASK (the hardened `netlist/spice/` netlist is SPICE, not Spectre, so
+   it does not load in VACASK as is; `macros/counter`'s `generate-vacask`
+   converts it):
+
+   ```sh
+   make sim-xschem TB=<testbenchname>
    ```
 
 5. Enable the macro in the top-level `Makefile` (`MACROS` list) so

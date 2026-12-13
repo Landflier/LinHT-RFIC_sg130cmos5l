@@ -77,12 +77,11 @@
 │  ├─ 📁 pnl/
 │  │  └─ counter_top.pnl.v
 │  ├─ 📁 spice/
-│  │  └─ counter_top.spice
-│  ├─ 📁 pex/
-│  │  ├─ counter_top_klayout_pex_*.spice
-│  │  └─ counter_top_magic_pex_*.spice
-│  └─ 📁 xspice/
-│     └─ counter_top.xspice
+│  │  ├─ counter_top.spice
+│  │  └─ counter_top_gl.{spice,inc,options.inc}
+│  └─ 📁 pex/
+│     ├─ counter_top_klayout_pex_*.{spice,inc,options.inc}
+│     └─ counter_top_magic_pex_*.{spice,inc,options.inc}
 ├─ 📁 render/
 │  ├─ 📁 blender/
 │  └─ 📁 img/
@@ -100,7 +99,6 @@
 │     └─ xschemrc
 ├─ 📁 scripts/
 │  ├─ check_pex_ports.py
-│  ├─ spi2xspice.py
 │  └─ verilog2sym.py
 ├─ 📁 testbenches/
 │  ├─ 📁 cocotb/
@@ -115,8 +113,8 @@
 │     ├─ 📁 plot_simulations/
 │     │  ├─ 📁 data/
 │     │  ├─ 📁 figures/
-│     │  ├─ ngspice2python.py
-│     │  └─ plot_counter_top.py
+│     │  ├─ plot_counter_top.py
+│     │  └─ vacask2python.py
 │     ├─ counter_top_tb_tran.sch
 │     └─ xschemrc
 ├─ 📁 verification/
@@ -173,7 +171,7 @@ Clicking a button launches the matching tool in the file's own directory, so Xsc
 | `.gds`, `.gds.gz`, `.oas`, `.oas.gz` | KLayout in edit mode |
 | `.mag` | Magic |
 | `.vcd`, `.fst`, `.gtkw` | GTKWave |
-| `.raw` | gaw (ngspice rawfile) |
+| `.raw` | gaw (SPICE rawfile, as written by VACASK) |
 | `.png`, `.pdf` | the desktop's handler (`xdg-open`) |
 | `.sv`, `.svh`, `.v`, `.vh`, `.vhd`, `.vhdl`, `.spice`, `.cir`, `.sp`, `.cdl`, `.sdc`, `.lef`, `.lib`, `.tcl`, `.mk`, `.yaml`, `.json`, `.py`, `.qmd`, `.tex`, `.md` and `Makefile` | gvim |
 
@@ -286,28 +284,17 @@ The view target loads it automatically together with the current `.fst`, so sign
 
 #### Gate-Level Xschem Simulation
 
-Runs the mixed-signal gate-level transient simulation testbench in `testbenches/xschem/<CELL>_tb_tran.sch`:
+Runs the gate-level transient testbench `testbenches/xschem/<CELL>_tb_tran.sch` with [VACASK](https://codeberg.org/arpadbuermen/VACASK), the only simulator of this repository, on the hardened netlist:
 
 ```sh
-make sim-gl-xschem                # run counter_top gate-level Xschem simulation
-make sim-gl-xschem CELL=<cell>    # run gate-level Xschem simulation for another cell
+make sim-gl-xschem                # generate-vacask, then run counter_top_tb_tran
 make sim-gl-xschem TB=<tb>        # run another testbench (default: <CELL>_tb_tran)
+make sim-xschem TB=<tb>           # run a testbench without regenerating the netlist
 ```
 
-The testbench is selected with the `TB` variable, given without the `.sch` extension (default: `<CELL>_tb_tran`). All testbench schematics are located in `testbenches/xschem/`, and the generated netlists are written to `testbenches/xschem/simulations/`.
+`sim-gl-xschem` first runs `generate-vacask` (see [Generate the VACASK Gate-Level Netlist](#generate-the-vacask-gate-level-netlist)), then `sim-xschem`. `sim-xschem` is the same target as in the digital macro template: it saves the schematic, netlists it in Spectre format to `testbenches/xschem/simulations/`, checks the repository's svaricap patch against the PDK and runs `vacask` there, so `make` sees the exit status. VACASK writes one raw file per analysis, named after the analysis (`analysis tran_gl tran ...` writes `tran_gl.raw`).
 
-Every testbench pulls in a FET `.save` file through its `SAVE` code block (for example `.include counter_top_tb_tran.save`). That file lists the operating-point parameters of every transistor (`ids`, `gm`, `gds`, `vth` and so on), which the `annotate_fet_params` symbols and the `Annotate OP` launcher read back from the raw file. The include uses the bare file name, so it resolves inside `testbenches/xschem/simulations/`, where ngspice runs. Both `sim-gl-xschem` and the schematic's `Simulate` launcher write the file on every run, so it always matches the devices currently in the schematic and a fresh clone needs no manual export. Xschem's **IHP > Create FET .save file** menu entry writes the same file by hand.
-
-The simulation runs in **batch mode**: the target netlists the testbench with `xschem netlist` and then invokes `ngspice -b` directly instead of using `xschem simulate`. `xschem simulate` would spawn an interactive ngspice in a terminal detached from `make`: the target would return immediately, the result would never be checked, and the process (with its X server) would leak. Running the simulator directly makes `make` block until the run finishes and see its exit status.
-
-Because the run is headless, the `plot` commands in a testbench's `.control` block are a no-op and no plot windows appear. Every testbench instead exports its results with `wrdata` to `testbenches/xschem/plot_simulations/data/`, from where they are plotted with `sim-view-xschem`.
-
-> [!NOTE]
-> This flow expects the generated XSPICE model in `netlist/xspice/`. It is generated automatically by `make build-top` (right after `copy-netlist`), so it always matches the current LibreLane run. To regenerate it manually, run:
->
-> ```sh
-> make generate-xspice
-> ```
+The testbench carries two `simulator_commands.sym` blocks with `simulator=vacask`: `Libs_Vacask` includes the PDK's VACASK model libraries and `netlist/spice/counter_top_gl.inc`, and `Script_VACASK` holds the `control ... endc` block with the analyses. The DUT is the hardened netlist on the PDK's transistor-level standard cells, so the run is an analog solve of every cell transistor: the 2 µs transient (100 clock periods at 50 MHz: reset release, a 50-cycle enable pause, counting) takes about 200 s in the IIC-OSIC-TOOLS container; it counts 0 to 3, holds during the pause and counts on to 48. Functional gate-level checking of the full sequence is `sim-gl-cocotb`.
 
 #### View Xschem Simulation Results
 
@@ -463,7 +450,7 @@ make -C fpga BOARD=ulx3s all            # the whole flow on another board
 
 ### Build Top
 
-To build the macro with LibreLane, copy its reports, copy final folders, copy netlists, generate the XSPICE model, copy the render, and render the final GDS, run:
+To build the macro with LibreLane, copy its reports, copy final folders, copy netlists, generate the VACASK gate-level netlist, copy the render, and render the final GDS, run:
 
 ```sh
 make build-top
@@ -477,7 +464,7 @@ The LibreLane flow already includes DRC and LVS checks with Magic and KLayout, a
 
 ### Build the Xschem Symbol
 
-The macro is hardened by LibreLane, so it has no schematic, and Xschem's own "make symbol from a schematic" (key `a`) has nothing to work from. `schematic/xschem/<CELL>.sym` is written by hand instead, and the rest of the gate-level flow bends to it: `sak-pin-reorder.py` sorts the ports of the XSPICE model and of the extracted PEX netlists into its pin order, matching them by the `sim_pinname` property of each pin.
+The macro is hardened by LibreLane, so it has no schematic, and Xschem's own "make symbol from a schematic" (key `a`) has nothing to work from. `schematic/xschem/<CELL>.sym` is written by hand instead, and the rest of the gate-level flow bends to it: `sak-pin-reorder.py` sorts the ports of the gate-level netlist and of the extracted PEX netlists into its pin order, matching them by the `sim_pinname` property of each pin.
 
 That makes the symbol a source file, not a build product, which is why no target regenerates it during a build. The testbench schematics wire to pin **coordinates**, and a pin one grid step off its wire floats silently: Xschem gives the net an auto-generated name, the netlist stays valid, and the simulation runs and produces the wrong answer. A build that moved pins would introduce exactly that failure. The work is therefore split over two targets, one to scaffold a symbol that does not exist yet, one to check the one that does.
 
@@ -520,7 +507,7 @@ make symbol-check                  # check counter_top.sym
 make symbol-check CELL=<cellname>  # check the symbol of another cell
 ```
 
-`symbol-check` compares the committed symbol against the same powered netlist and fails if it no longer describes the macro. It runs as the first step of `generate-xspice`, so every build that produces an XSPICE model has verified the symbol first, and a design that grew a port fails there instead of somewhere downstream.
+`symbol-check` compares the committed symbol against the same powered netlist and fails if it no longer describes the macro. It runs as the first step of `generate-vacask`, so every build that produces the VACASK gate-level netlist has verified the symbol first, and a design that grew a port fails there instead of somewhere downstream.
 
 `sak-pin-reorder.py` already refuses to reorder what it cannot map: it fails on a pin count mismatch, on a `sim_pinname` naming a port the netlist does not have, and on two pins claiming the same port. `symbol-check` adds the case it cannot see and two it has no data for:
 
@@ -551,7 +538,7 @@ make symbol-pex                  # build counter_top_pex.sym from counter_top.sy
 make symbol-pex CELL=<cellname>  # build the PEX symbol of another cell
 ```
 
-The generated symbol is a verbatim copy of `<CELL>.sym` with a single change: `type=subcircuit` becomes `type=primitive`. `counter_top.sym` is already `type=primitive`, because its subcircuit comes from the included XSPICE model and Xschem must not descend into a schematic of that name, so here the copy differs from its source in nothing but the file name. What carries the meaning is the rest, which is inherited:
+The generated symbol is a verbatim copy of `<CELL>.sym` with a single change: `type=subcircuit` becomes `type=primitive`. `counter_top.sym` is already `type=primitive`, because its subcircuit comes from the included gate-level netlist and Xschem must not descend into a schematic of that name, so here the copy differs from its source in nothing but the file name. What carries the meaning is the rest, which is inherited:
 
 - **`format="@name @pinlist @symname"`** makes the instance reference `@symname`, which resolves to `<CELL>_pex`, exactly the `.subckt` name the PEX flow writes.
 - **The pin order and the `sim_pinname` of every pin** are what `sak-pin-reorder.py` sorts the extracted netlist to, so they have to be the ones of the cell symbol. The symbol names its pins `di_clock`, `do_b[0]` and so on, the layout names them `clock_i`, `counter_value_o[0]`, and `sim_pinname` is what connects the two.
@@ -559,24 +546,26 @@ The generated symbol is a verbatim copy of `<CELL>.sym` with a single change: `t
 `symbol-pex` runs automatically at the start of `klayout-pex` and `magic-pex`, so the symbol is rebuilt from the current `<CELL>.sym` before every extraction and cannot go stale when a pin is added, removed or renamed. Calling it by hand is only needed to refresh the symbol without re-running an extraction. Anything added to the generated file by hand is lost at the next extraction, so make the change in `<CELL>.sym` instead.
 
 > [!NOTE]
-> Every symbol in this project also carries `spectre_format="@name ( @pinlist ) @symname"`. Xschem writes that line itself whenever a symbol is built from a schematic's pin list (key `a`, `make_sym.awk`), and it is read **only** by the Spectre netlister, which is also the one that drives VACASK (`xschem.tcl` configures `vacask "$N"` as the default simulator for `netlist_type spectre`). The SPICE netlister used for ngspice ignores it, so it has no effect on any target in this Makefile.
+> Every symbol in this project also carries `spectre_format="@name ( @pinlist ) @symname"`. Xschem writes that line itself whenever a symbol is built from a schematic's pin list (key `a`, `make_sym.awk`), and it is read **only** by the Spectre netlister, which is also the one that drives VACASK (`xschem.tcl` configures `vacask "$N"` as the default simulator for `netlist_type spectre`). `sim-xschem` and `sim-gl-xschem` netlist through it.
 > Do not strip it: without it, instances of the symbol are **silently dropped** from a Spectre/VACASK netlist and the `subckt` line of the symbol itself comes out with an empty port list, with no warning at all.
 
 
 ### Parasitic Extraction (PEX)
 
-Extracts the parasitics of the hardened macro from the final GDS and writes a post-layout SPICE netlist to `netlist/pex/`. It is the transistor-level counterpart of the gate-level XSPICE model, not a replacement for it:
+Extracts the parasitics of the hardened macro from the final GDS and writes a post-layout SPICE netlist to `netlist/pex/`. It is the post-layout counterpart of the gate-level VACASK netlist:
 
-| | `generate-xspice` | `magic-pex` / `klayout-pex` |
+| | `generate-vacask` | `magic-pex` / `klayout-pex` |
 | --- | --- | --- |
 | input | LibreLane's extracted `netlist/spice/<TOP>.spice` | the final layout `final/gds/<CELL>.gds` |
-| standard cells | replaced by XSPICE primitives (`d_lut`, `d_dff`, ...) | flattened to transistors |
-| parasitics | none, Liberty delays only | R and C from the layout |
-| speed | fast, digital event driven | slow, full analog solve |
+| standard cells | PDK transistor-level cells, by instance | flattened to transistors |
+| parasitics | none | R and C from the layout |
+| decap and fill cells | dropped | extracted |
 
 The extracted SPICE filenames include the selected extraction mode:
 - `klayout-pex` writes `netlist/pex/<CELL>_klayout_pex_<EXT_MODE>.spice`
 - `magic-pex` writes `netlist/pex/<CELL>_magic_pex_<EXT_MODE>.spice`
+
+Both then convert the netlist for VACASK with `scripts/pex_to_vacask.py` (repository root): `<name>.inc` for the model block of a testbench and `<name>.options.inc` with the options to put inside its `control` block.
 
 The `EXT_MODE` parameter selects the extraction mode:
 - `1` = C-decoupled
@@ -627,12 +616,7 @@ For `counter_top` the full-RC default extracts 4401 transistors into a 630 KB ne
 > [!NOTE]
 > Magic's `extresist` step is not deterministic. Two `make magic-pex` runs on the same GDS give the same 4401 transistors, but the R and C counts move by around a percent (across four runs, 2079 to 2095 capacitors and 4609 to 4661 resistors), and the internal node names are renumbered. The committed `netlist/pex/counter_top_magic_pex_3.spice` therefore shows up as modified in `git status` after every run, even when nothing about the layout changed.
 
-To run a **post-layout simulation**, open [`testbenches/xschem/counter_top_tb_tran.sch`](testbenches/xschem/counter_top_tb_tran.sch). It already `.include`s both the XSPICE model and `netlist/pex/counter_top_magic_pex_3.spice`, and above the testbench sit two spare instances, `x2` of `counter_top.sym` and `x3` of `counter_top_pex.sym`, both parked with `spice_ignore=true`. Swap the wired-up `x1` for the one you want. This is the same arrangement the analog testbenches use.
-
-The testbench runs with `.options savecurrents klu method=gear reltol=1e-3 abstol=1e-12 gmin=1e-12 rshunt=1e14`. The looser tolerances and `rshunt` are what the extracted netlist needs. Full-RC extraction splits the nets into fragments, and some of the resulting nodes have no DC path to ground, so with the tighter settings the analog macro uses (`reltol=1e-4 abstol=1e-15 gmin=1e-15`) the post-layout run aborts at the initial timepoint with `Timestep too small; trouble with node ...`. The gate-level XSPICE run does not notice the change, its output is identical either way.
-
-> [!WARNING]
-> A post-layout run simulates every transistor of the macro in ngspice. In the IIC-OSIC-TOOLS container, 60 ns of transient take about 80 s, while the full 10 µs gate-level XSPICE run of the same testbench finishes in under 2 s. Use the XSPICE model for functional runs, and the PEX netlist on short, targeted stimuli to check timing and signal integrity.
+To run a **post-layout simulation**, open [`testbenches/xschem/counter_top_tb_tran.sch`](testbenches/xschem/counter_top_tb_tran.sch). Above the testbench sit two spare instances, `x2` of `counter_top.sym` and `x3` of `counter_top_pex.sym`, both parked with `spice_ignore=true` and `spectre_ignore=true`. Swap the wired-up `x1` for `x3`, and in `Libs_Vacask` replace the include of `netlist/spice/counter_top_gl.inc` with `netlist/pex/counter_top_magic_pex_3.inc` plus `include "cornerRES.lib" section=res_typ` (already there); put the `.options.inc` contents inside `control`. This is the arrangement of the analog post-layout testbenches (`macros/inverter`, `*_pex.sch`). A post-layout run simulates all 4401 extracted transistors, decap cells included, plus the layout parasitics, so keep its stimulus short.
 
 
 ### Lint, Build, Verify and Simulate All
@@ -645,39 +629,33 @@ Lints, builds, verifies and simulates the whole macro:
 - `magic-pex`
 - `sim-all`
 
-Linting runs first to fail fast on structural RTL issues. The simulations run **after** the build, so the gate-level simulations (`sim-gl-cocotb`, `sim-gl-xschem`) run on the netlists and the XSPICE model produced by this build, not on those of a previous one. `magic-pex` sits between the two, so the post-layout netlist the Xschem testbench includes is extracted from the GDS of this build as well. `klayout-pex` is commented out in the recipe: it works (see [Parasitic Extraction (PEX)](#parasitic-extraction-pex)), but it is a second full extraction that nothing in the flow consumes. The DRC and LVS verification is done within the LibreLane flow.
+Linting runs first to fail fast on structural RTL issues. The simulations run **after** the build, so the gate-level simulations (`sim-gl-cocotb`, `sim-gl-xschem`) run on the netlists and the VACASK gate-level netlist produced by this build, not on those of a previous one. `magic-pex` sits between the two, so a post-layout netlist for the Xschem testbench is extracted from the GDS of this build as well. `klayout-pex` is commented out in the recipe: it works (see [Parasitic Extraction (PEX)](#parasitic-extraction-pex)), but it is a second full extraction that nothing in the flow consumes. The DRC and LVS verification is done within the LibreLane flow.
 
 ```sh
 make all
 ```
 
 
-### Generate XSPICE File
+### Generate the VACASK Gate-Level Netlist
 
-To generate an XSPICE file of the macro for mixed-signal simulation in Xschem, run:
+To convert the hardened netlist for the gate-level Xschem testbench, run:
 
 ```sh
-make generate-xspice
+make generate-vacask
 ```
 
-This builds the XSPICE model **directly from the LibreLane-extracted SPICE netlist** in `netlist/spice/<TOP>.spice` (copied from the last run by `make copy-netlist`). Three steps do the work:
+This builds `netlist/spice/<TOP>_gl.inc` **directly from the LibreLane-extracted SPICE netlist** in `netlist/spice/<TOP>.spice` (copied from the last run by `make copy-netlist`). Four steps do the work:
 
 1. `symbol-check` verifies that `schematic/xschem/<TOP>.sym` still describes the ports of the macro, see [Check the Symbol](#check-the-symbol). It runs first so that a symbol which no longer matches the design fails the target before anything is converted.
-2. `spi2xspice.py` replaces every standard cell with an XSPICE primitive (`d_lut`, `d_dff`, …), taking the pin order from the inline black-box `.subckt` stubs in the extracted netlist and the logic functions from the Liberty file.
-3. `sak-pin-reorder.py` (installed in the IIC-OSIC-TOOLS container) reorders the resulting `.subckt` ports to match the Xschem symbol in `schematic/xschem/<TOP>.sym`.
+2. `scripts/spice_strip_blackboxes.py` (repository root) writes `netlist/spice/<TOP>_gl.spice` without the empty black-box `.subckt` stubs LibreLane emits for every standard cell, which would redefine the real cells, and without the decap and fill cell instances, which connect only `VDD` and `VSS` and on the ideal testbench supply only cost simulation time.
+3. `sak-pin-reorder.py` (installed in the IIC-OSIC-TOOLS container) reorders the `.subckt` ports to match the Xschem symbol in `schematic/xschem/<TOP>.sym`.
+4. `scripts/pex_to_vacask.py` converts it to VACASK (`<TOP>_gl.inc`, `<TOP>_gl.options.inc`), and the target puts an `include` of the PDK's VACASK standard cells (`libs.ref/sg13cmos5l_stdcell/vacask/sg13cmos5l_stdcell.inc`) at its top. The container's default VACASK include path holds the SG13G2 cells, so the include carries the full path.
 
 > [!NOTE]
-> This target runs automatically as part of `make build-top` (right after `copy-netlist`), so the XSPICE model always matches the netlists of the current LibreLane run. The simulation timing parameters (`-io_time`, `-time`, `-idelay`, `-odelay`, `-cload`) are pinned in the Makefile, so regeneration is deterministic.
-> Conversion pipeline: check the Xschem symbol → extracted SPICE (`.spice`) → XSPICE (`.xspice`) → reorder pins according to the Xschem symbol.
+> This target runs automatically as part of `make build-top` (right after `copy-netlist`) and of `make sim-gl-xschem`, so the netlist always matches the current LibreLane run.
 
-#### What You Must Consider
+#### Symbol Pins Must Declare Their Netlist Name via `sim_pinname`
 
-To get a working gate-level Xschem simulation from a LibreLane-generated netlist, two things must line up:
-
-**1. Power nets must not collide with the testbench `.GLOBAL` nets.**
-The extracted netlist names its supplies `VDD`/`VSS`, and the Xschem testbench declares `.GLOBAL VDD`. If the digital block exposed a node literally named `VDD`, ngspice would merge it with the analog global supply and abort with `singular matrix: check node auto_dac...`. `spi2xspice.py` avoids this by bridging every power (and otherwise unused) boundary net to a private `dig_<net>` node. Nothing is required from you here, but keep it in mind if you adapt the script or rename supplies.
-
-**2. Symbol pins must declare their netlist name via `sim_pinname`.**
 Magic sorts the top-level ports alphabetically, so their order in the extracted netlist does **not** match the symbol. `sak-pin-reorder.py` therefore maps pins **by name**: every pin in `schematic/xschem/<TOP>.sym` must carry a `sim_pinname=<netlist_name>` property, where the name is the RTL/netlist signal name, e.g.
 
 ```
@@ -686,10 +664,10 @@ B 5 ... {name=do_b[0..7] dir=out   sim_pinname=counter_value_o}
 B 5 ... {name=VDD        dir=inout sim_pinname=VDD}
 ```
 
-The script derives the XSPICE pin from that name (`clock_i` → `a_clock_i`, `counter_value_o[0]` → `a_counter_value_o_0_`) and matches by it, independent of port order. A bus `sim_pinname` may be given as a bare base (`counter_value_o`). The symbol bus indices are applied to it.
+A bus `sim_pinname` may be given as a bare base (`counter_value_o`). The symbol bus indices are applied to it.
 
 > [!NOTE]
-> When you add a port to the design, add the matching pin to the symbol **and** give it a `sim_pinname` equal to the netlist signal name. `make symbol-check` verifies both on every build, and `sak-pin-reorder.py` aborts with a clear `expects XSPICE pin ... which is not in the .subckt` error for anything that reaches it.
+> When you add a port to the design, add the matching pin to the symbol **and** give it a `sim_pinname` equal to the netlist signal name. `make symbol-check` verifies both on every build.
 > If any pin lacks `sim_pinname`, `sak-pin-reorder.py` falls back to positional matching (power by a fixed name-map, signals by position), which is only correct when the netlist keeps the symbol's port order (e.g. a Yosys `.nl.v` fed through `vlog2Verilog`). The Magic-extracted netlist used here never does, so `symbol-check` rejects a pin without `sim_pinname` outright rather than leaving the outcome to that fallback.
 
 Then run the gate-level simulation as usual (see [Gate-Level Xschem Simulation](#gate-level-xschem-simulation)):
@@ -705,7 +683,7 @@ make sim-gl-xschem
 
 - `flow/librelane/runs/` and `flow/final/` (LibreLane run directories and the saved views)
 - `final/` (GDS, LEF, Liberty, NL, PNL, SPEF and Verilog header deliverables)
-- `netlist/` (NL, PNL, SPICE, XSPICE and the extracted PEX netlists)
+- `netlist/` (NL, PNL, SPICE, the VACASK gate-level netlist and the extracted PEX netlists)
 - `render/img/` (the layout renders)
 - `verification/` (the reports copied from the last LibreLane run)
 - `schematic/xschem/simulations/`, `testbenches/xschem/simulations/` and the `plot_simulations/` outputs (`data/`, `figures/`, `__pycache__/`)
@@ -723,12 +701,12 @@ make all
 > Most of these outputs are committed in this repository, so `make clean` leaves a large deletion set in `git status`. Run `git restore .` to get the tracked ones back if you did not mean to remove them. The LibreLane run directories under `flow/librelane/runs/` are **not** tracked and cannot be restored that way.
 
 > [!NOTE]
-> The Xschem testbench `.include`s both the XSPICE model `netlist/xspice/counter_top.xspice` and the extracted netlist `netlist/pex/counter_top_magic_pex_3.spice`, and the gate-level cocotb run needs the netlists in `netlist/`. Directly after `make clean`, run `make build-top` **and** `make magic-pex` (or the full `make all`, which does both) once before `make sim-gl-xschem` or `make sim-gl-cocotb`, otherwise the includes fail.
+> The Xschem testbench includes `netlist/spice/counter_top_gl.inc`, and the gate-level cocotb run needs `final/nl/`. Directly after `make clean`, run `make build-top` (or the full `make all`) once before `make sim-gl-xschem` or `make sim-gl-cocotb`.
 
 
 ## Start a New Digital Macro from This Template
 
-The counter is meant to be the starting point for a new digital macro. It already carries the full digital flow: SystemVerilog RTL, Verilator lint, Icarus Verilog and cocotb simulation, the LibreLane hardening flow with its SDC files and pin order, the XSPICE model generation for mixed-signal simulation in Xschem, and an FPGA emulation flow for three boards.
+The counter is meant to be the starting point for a new digital macro. It already carries the full digital flow: SystemVerilog RTL, Verilator lint, Icarus Verilog and cocotb simulation, the LibreLane hardening flow with its SDC files and pin order, the VACASK gate-level netlist for transistor-level simulation in Xschem, and an FPGA emulation flow for three boards.
 
 1. Copy the folder, for example to `macros/fifo`.
 2. Run `make clean` in the new folder so that no output of the counter is left behind.
@@ -738,7 +716,7 @@ The counter is meant to be the starting point for a new digital macro. It alread
 6. Update `flow/librelane/config.yaml`: `DESIGN_NAME`, `VERILOG_FILES`, `CLOCK_PORT` and `DIE_AREA`. Adapt the pin placement in `flow/librelane/pin_order.cfg` and the constraints in `impl.sdc` and `signoff.sdc`.
 7. Update `DUT_SRCS` in `fpga/dut.mk`, and the pin constraint file in each `fpga/<board>/` you care about, to the ports of the new design. Delete the board folders you do not need, the dispatcher derives its board list from the folders that are there.
 8. Rename the plotting script in `testbenches/xschem/plot_simulations/`.
-9. Search and replace the remaining `counter` references inside the files, in particular the module instantiations, the `COUNTER_MAX_DEFAULT` and `CLK_FREQ_DEFAULT` macros in `rtl/constants.sv` (which keeps its name), the cocotb `hdl_toplevel` and source list, the two `.include` lines in the Xschem testbench (the XSPICE model and the extracted PEX netlist), and the raw file name in the plot script.
+9. Search and replace the remaining `counter` references inside the files, in particular the module instantiations, the `COUNTER_MAX_DEFAULT` and `CLK_FREQ_DEFAULT` macros in `rtl/constants.sv` (which keeps its name), the cocotb `hdl_toplevel` and source list, the netlist `include` in the Xschem testbench, and the raw file name in the plot script.
 10. Register the macro at the chip top-level: add a `build-<name>` target and a `clean-all` entry in the top-level `Makefile`, instantiate the macro in `rtl/chip_core.sv` and `schematic/xschem/chip_top.sch`, and add a `MACROS` entry in `flow/librelane/config.yaml`.
 11. Harden the macro once, then scaffold its Xschem symbol from the ports the hardening produced, arrange it, and only then run the full flow:
 
@@ -750,7 +728,7 @@ The counter is meant to be the starting point for a new digital macro. It alread
     make all
     ```
 
-    The symbol has to exist before `generate-xspice` runs, so a `make all` on a macro that has none stops there and says so. Wire the Xschem testbench to the finished symbol afterwards, because its pins are what the testbench connects to by coordinate.
+    The symbol has to exist before `generate-vacask` runs, so a `make all` on a macro that has none stops there and says so. Wire the Xschem testbench to the finished symbol afterwards, because its pins are what the testbench connects to by coordinate.
 
 For a new macro named `fifo`, the mechanical part looks as follows:
 
@@ -770,4 +748,4 @@ done
 The remaining work is steps 6, 7, 9, 10 and 11, which all need real edits rather than renames.
 
 > [!NOTE]
-> The Xschem symbol `schematic/xschem/<TOP>.sym` must carry a `sim_pinname` property on every pin, see [Generate XSPICE File](#generate-xspice-file). `sak-pin-reorder.py` maps the ports of the extracted netlist onto the symbol by that name, and gate-level Xschem simulation breaks silently without it. `make symbol-gl` writes the property on every pin it scaffolds and `make symbol-check` refuses a symbol that is missing one, so neither the first symbol nor a later port change depends on remembering it.
+> The Xschem symbol `schematic/xschem/<TOP>.sym` must carry a `sim_pinname` property on every pin, see [Symbol Pins Must Declare Their Netlist Name via `sim_pinname`](#symbol-pins-must-declare-their-netlist-name-via-sim_pinname). `sak-pin-reorder.py` maps the ports of the extracted netlist onto the symbol by that name, and gate-level Xschem simulation breaks silently without it. `make symbol-gl` writes the property on every pin it scaffolds and `make symbol-check` refuses a symbol that is missing one, so neither the first symbol nor a later port change depends on remembering it.
