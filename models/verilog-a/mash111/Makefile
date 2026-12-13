@@ -4,7 +4,7 @@
 #   make compare   compile, then check the model against python_model/mash111 cycle for cycle
 
 OPENVAF ?= openvaf-r
-CYCLES ?= 4100
+CYCLES ?= 4200
 
 .PHONY: osdi compare clean
 

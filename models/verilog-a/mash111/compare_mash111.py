@@ -3,7 +3,8 @@
 
 One VACASK transient clocks one model instance per test case for CYCLES rising
 edges of a shared clock. An active-low reset is held for the first edges and
-asserted again for a few edges mid-run. The script samples each instance's
+asserted again for a few edges early in the run. One more instance has rst_n
+tied high (power-up state, no reset). The script samples each instance's
 modulus output once per clock cycle, just before the next rising edge, and
 compares it with N_integer + Mash111.step(frac_word) from
 python_model/mash111/mash111.py, cycle for cycle. Exit status is 0 only when
@@ -28,20 +29,22 @@ sys.path.insert(0, str(REPO / "python_model" / "mash111"))
 from mash111 import Mash111  # noqa: E402
 
 WIDTH = 20
-# (instance name, frac_word, N_integer)
+# (instance name, frac_word, N_integer, reset protocol applied)
 CASES = [
-    ("x_zero", 0, 64),
-    ("x_one", 1, 67),
-    ("x_half", 1 << 19, 100),
-    ("x_irr", 0x9E3B7, 67),         # odd, irregular: all three carries toggle
-    ("x_max", (1 << WIDTH) - 1, 123),
+    ("x_zero", 0, 64, True),
+    ("x_one", 1, 67, True),
+    ("x_half", 1 << 19, 100, True),
+    ("x_irr", 0x9E3B7, 67, True),       # odd, irregular: all three carries toggle
+    ("x_max", (1 << WIDTH) - 1, 123, True),
+    ("x_norst", 0x9E3B7, 90, False),    # rst_n tied high from t = 0
 ]
+MIN_STEPS = 4096     # shortest reset-free run of consecutive Mash111.step() calls
 FREF = 32e6          # clock frequency [Hz]
 T = 1 / FREF
 TR = 100e-12         # clock and reset edge time [s]
 VDD = 1.2            # clock and reset high level [V]
 RESET_EDGES = 3      # edges 0..2 happen with rst_n low
-MID_RESET = (2000, 2003)  # rst_n low for edges 2000..2002 (asserted after edge 1999)
+MID_RESET = (100, 103)    # rst_n low for edges 100..102 (asserted after edge 99)
 TOL = 1e-3           # sampled value must sit within TOL of an integer [V]
 
 
@@ -68,12 +71,25 @@ def in_reset(t):
     return any(a <= t < b for a, b in reset_windows())
 
 
-def golden(frac_word, n_integer, cycles):
+def resets_at(k):
+    return in_reset(edge_time(k)) or in_reset(sample_time(k))
+
+
+def longest_run(cycles, resets):
+    """Longest stretch of consecutive edges that each call Mash111.step()."""
+    best = cur = 0
+    for k in range(cycles):
+        cur = 0 if (resets and resets_at(k)) else cur + 1
+        best = max(best, cur)
+    return best
+
+
+def golden(frac_word, n_integer, cycles, resets=True):
     """Expected modulus after each edge, with the same reset protocol."""
     m = Mash111(width=WIDTH)
     out = []
     for k in range(cycles):
-        if in_reset(edge_time(k)) or in_reset(sample_time(k)):
+        if resets and resets_at(k):
             m.reset()
             out.append(n_integer)
         else:
@@ -91,10 +107,10 @@ def netlist(osdi, cycles):
     pwl_s = ", ".join(f"{v:.12g}" for v in pwl)
     stop = sample_time(cycles - 1) + 0.02 * T
     inst = "\n".join(
-        f"{name} (clk rstn {name[2:]}) mash frac_word={fw} n_integer={n}"
-        for name, fw, n in CASES
+        f"{name} (clk {'rstn' if rst else 'rsthi'} {name[2:]}) mash frac_word={fw} n_integer={n}"
+        for name, fw, n, rst in CASES
     )
-    saves = " ".join(["v(clk)", "v(rstn)"] + [f"v({n[2:]})" for n, _, _ in CASES])
+    saves = " ".join(["v(clk)", "v(rstn)"] + [f"v({c[0][2:]})" for c in CASES])
     return f"""MASH 1-1-1 Verilog-A model vs Python golden model
 
 ground 0
@@ -105,6 +121,7 @@ model mash mash111
 
 vclk (clk 0) vsrc type="pulse" val0=0 val1={VDD} delay={T:.12g} rise={TR} fall={TR} width={T / 2 - TR:.12g} period={T:.12g}
 vrst (rstn 0) vsrc type="pwl" wave=[{pwl_s}]
+vrsthi (rsthi 0) vsrc dc={VDD}
 
 {inst}
 
@@ -118,11 +135,11 @@ endc
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--osdi", default=str(HERE / "mash111.osdi"))
-    ap.add_argument("--cycles", type=int, default=4100)
+    ap.add_argument("--cycles", type=int, default=4200)
     ap.add_argument("--keep", action="store_true", help="keep the run directory")
     args = ap.parse_args()
-    if args.cycles < 4096:
-        sys.exit("FAIL: --cycles must be >= 4096")
+    if longest_run(args.cycles, True) < MIN_STEPS:
+        sys.exit(f"FAIL: --cycles {args.cycles} leaves no reset-free run of {MIN_STEPS} steps")
 
     osdi = Path(args.osdi).resolve()
     if not osdi.is_file():
@@ -142,11 +159,12 @@ def main():
         sys.exit(f"FAIL: transient stopped at {t[-1]:.4g} s, before the last sample")
 
     fails = 0
-    for name, fw, n in CASES:
+    for name, fw, n, rst in CASES:
         node = name[2:]
         v = np.interp(ts, t, np.asarray(r[node]))
         got = np.rint(v).astype(int)
-        exp = np.array(golden(fw, n, args.cycles))
+        exp = np.array(golden(fw, n, args.cycles, rst))
+        run_len = longest_run(args.cycles, rst)
         off_grid = int(np.sum(np.abs(v - got) > TOL))
         bad = np.nonzero(got != exp)[0]
         if fw != 0 and len(set(exp.tolist())) < 3:
@@ -159,7 +177,7 @@ def main():
         fails += status == "FAIL"
         vals = sorted(set(exp.tolist()))
         print(f"{status} {name}: frac_word={fw:#07x} N_integer={n} cycles={len(got)} "
-              f"mismatches={len(bad)} off-grid={off_grid} values={vals}")
+              f"reset-free run={run_len} mismatches={len(bad)} off-grid={off_grid} values={vals}")
         if len(bad):
             k = bad[0]
             print(f"     first mismatch at cycle {k}: got {got[k]} ({v[k]:.6f} V), "
@@ -172,7 +190,8 @@ def main():
         for f in run.iterdir():
             f.unlink()
         run.rmdir()
-    print(f"{'PASS' if fails == 0 else 'FAIL'}: {len(CASES)} frac_words x {args.cycles} cycles")
+    print(f"{'PASS' if fails == 0 else 'FAIL'}: {len(CASES)} cases x {args.cycles} cycles, "
+          f"every case has >= {MIN_STEPS} consecutive steps from reset")
     sys.exit(1 if fails else 0)
 
 
