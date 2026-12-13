@@ -61,9 +61,10 @@ jobs:
     timeout-minutes: 360
     container:
       # IIC-OSIC-TOOLS ships the complete toolchain the regression exercises
-      # (xschem, ngspice, cace, magic, klayout, yosys, verilator, icarus,
-      # cocotb, librelane, ...) together with the IHP SG13CMOS5L PDK.
-      image: hpretl/iic-osic-tools:latest
+      # (xschem, VACASK, cace, magic, klayout, netgen, yosys, verilator, icarus,
+      # cocotb, librelane, ...) together with the IHP SG13CMOS5L PDK. The flow
+      # is verified on 2026.11, so the tag is pinned rather than `latest`.
+      image: hpretl/iic-osic-tools:2026.11
       options: --user root
     env:
       PDK: ihp-sg13cmos5l
@@ -71,17 +72,11 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v5
-        with:
-          # The regression assembles the chip top-level, which needs the
-          # git submodules (e.g. flow/artistic). `make init-submodules` also
-          # runs inside the target, but fetch them up front as well.
-          submodules: recursive
 
       - name: Mark workspace as safe for git
         # The container runs as root while the checkout is owned by a different
         # UID, so git refuses to operate ("detected dubious ownership"). This
-        # breaks `make init-submodules` and any other git calls. The regression
-        # runs git across the top-level repo, its submodules and the macro/IP
+        # breaks any git call the regression's tools make in the macro/IP
         # subdirectories, so whitelist all paths rather than a single one.
         run: git config --global --add safe.directory '*'
 
@@ -93,6 +88,10 @@ jobs:
         # not in a bin/ dir) are then "not found". Replicate the entrypoint by
         # sourcing the image's single source of truth for the environment and
         # persist the result so every subsequent step sees the full toolchain.
+        # Only the tool environment is persisted: the script sets the image's
+        # default PDK (ihp-sg13g2) with its PDKPATH, STD_CELL_LIBRARY and
+        # KLAYOUT_PATH, which would override the job's PDK. The Makefiles pin
+        # ihp-sg13cmos5l and derive those variables from it.
         shell: bash
         run: |
           set -a
@@ -106,21 +105,25 @@ jobs:
             echo "CPATH=$CPATH"
             echo "SAK=$SAK"
             echo "KLAYOUT_HOME=$KLAYOUT_HOME"
-            echo "KLAYOUT_PATH=$KLAYOUT_PATH"
-            echo "PDK=$PDK"
-            echo "PDKPATH=$PDKPATH"
-            echo "PDK_ROOT=$PDK_ROOT"
-            echo "STD_CELL_LIBRARY=$STD_CELL_LIBRARY"
-            echo "SPICE_USERINIT_DIR=$SPICE_USERINIT_DIR"
           } >> "$GITHUB_ENV"
 
-      - name: Show tool environment
+      - name: Check tool environment
+        # Fails fast when a tool the regression needs is missing, instead of
+        # failing deep inside a make target.
+        shell: bash
         run: |
           echo "PDK=$PDK  PDK_ROOT=$PDK_ROOT"
-          for tool in xschem ngspice cace magic klayout yosys verilator iverilog librelane; do
-            echo "$tool -> $(command -v "$tool" || echo NOT FOUND)"
+          missing=0
+          for tool in xschem vacask cace magic klayout netgen yosys verilator iverilog librelane; do
+            if path="$(command -v "$tool")"; then
+              echo "$tool -> $path"
+            else
+              echo "$tool -> NOT FOUND"
+              missing=1
+            fi
           done
-          ls "$PDK_ROOT" || true
+          test -d "$PDK_ROOT/$PDK" || { echo "PDK $PDK not found in $PDK_ROOT"; missing=1; }
+          exit "$missing"
 
       - name: Run regression
         run: make regression
