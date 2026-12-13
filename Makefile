@@ -540,7 +540,7 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 # 	Analog macro: inverter (Xschem + CACE + DRC/LVS/PEX + build-top)
 	$(MAKE) -C $(MACROS_DIR)/inverter sim-xschem TB=inverter_tb_dc_vout
 # 	ONE CACE run (VACASK tool): the lightweight AC corner sweep (no Monte-Carlo) to keep runtime short.
-	cd $(MACROS_DIR)/inverter/verification/cace && python3 $(CURDIR)/scripts/cace/cace_vacask.py inverter.yaml -p ac_params && rm -rf _runs _docs netlist
+	$(MAKE) -C $(MACROS_DIR)/inverter sim-cace CACE_PARAMS=ac_params
 # 	KLayout & Magic DRC, LVS and PEX of the inverter_top cell.
 	$(MAKE) -C $(MACROS_DIR)/inverter klayout-verify CELL=inverter_top
 	$(MAKE) -C $(MACROS_DIR)/inverter magic-verify CELL=inverter_top
@@ -561,8 +561,9 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 
 # 	Top-level assembly. No final/ of the IPs and the example macros is committed, so the
 # 	steps above and build-logos (both logos) produce every view the chip config reads.
-# 	init-submodules is not run: no submodule gitlink is committed (flow/artistic is
-# 	gitignored), and git cannot run in a worktree mounted into the container.
+# 	init-submodules is not run: .gitmodules names flow/artistic, but no git submodule
+# 	commit is recorded (the path is gitignored), so the step does nothing in a clone,
+# 	and git cannot run in a worktree mounted into the container.
 	$(MAKE) build-bondpad
 	$(MAKE) build-logos
 # 	Chip RTL: cocotb reads the .vh stubs of the inverter, the bondpad and both logos.

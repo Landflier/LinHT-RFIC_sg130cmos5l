@@ -369,22 +369,22 @@ klayout-pex: ## Run Parasitic Extraction with KPEX on the final GDS (usage: make
 	fi
 	mkdir -p $(NET_PEX_DIR)
 	$(MAKE) symbol-pex CELL=$(CELL)
-	PDK_UNDERSCORED=$$(echo $$PDK | sed -e 's/-/_/g'); \
 	case $(EXT_MODE) in \
 		1) echo "WARNING: KPEX does not support C-decoupled (C) mode yet, using C-coupled (CC) mode instead."; KPEX_MODE=CC ;; \
 		2) KPEX_MODE=CC ;; \
 		3) KPEX_MODE=RC ;; \
 		*) echo "Invalid EXT_MODE: $(EXT_MODE). Use 1, 2, or 3."; exit 1;; \
 	esac; \
-	kpex \
-	--pdk $$PDK_UNDERSCORED \
+	kpex extract \
+	--pdk $(PDK) \
 	--cell $(CELL) \
 	--schematic $(NET_SPICE_DIR)/$(CELL).spice \
 	--gds $(LAY_DIR)/$(CELL).gds \
 	--magic \
-	--magic_mode $$KPEX_MODE \
-	--out_dir $(NET_PEX_DIR) \
-	--out_spice $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	--magic-mode $$KPEX_MODE \
+	--magicrc $(PDK_ROOT)/$(PDK)/libs.tech/magic/$(PDK).magicrc \
+	--out-dir $(NET_PEX_DIR) \
+	--out-netlist $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 #	--2.5D
 #	--mode $$KPEX_MODE
 	sed -i 's/$(CELL)/$(CELL)_pex/g' $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
@@ -397,6 +397,7 @@ klayout-pex: ## Run Parasitic Extraction with KPEX on the final GDS (usage: make
 		echo "No symbol $(XSCHEM_SCH_DIR)/$(CELL)_pex.sym found, skipping pin reorder."; \
 	fi
 	python3 $(SCRIPTS_DIR)/check_pex_ports.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	python3 $(REPO_ROOT)/scripts/pex_to_vacask.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 .PHONY: klayout-pex
 
 magic-pex: ## Run Parasitic Extraction with Magic on the final GDS (usage: make magic-pex [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>])

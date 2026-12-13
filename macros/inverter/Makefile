@@ -141,25 +141,21 @@ sim-view-xschem: ## Plot Xschem simulation results (usage: make sim-view-xschem 
 	SHOW_PLOTS=1 python3 $(SIM_PLOT_DIR)/$(SCRIPT).py
 .PHONY: sim-view-xschem
 
-sim-cace: ## Run CACE (VACASK tool) simulations and collect result plots
+# CACE (VACASK tool) on inverter.yaml. sim-cace runs each parameter set in CACE_PARAMS
+# and copies the plots named in CACE_PLOTS_<set> to results/inverter/.
+CACE_CMD := python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml
+CACE_PARAMS ?= ac_mm_params ac_mc_params ac_params
+CACE_PLOTS_ac_mm_params := Adc_ol_dB_mm fcu_mm
+CACE_PLOTS_ac_mc_params := Adc_ol_dB_mc fcu_mc
+CACE_PLOTS_ac_params    := Adc_ol_dB_vs_vdd fcu_vs_vdd
+
+sim-cace: ## Run CACE (VACASK tool) simulations and collect result plots (usage: make sim-cace [CACE_PARAMS="<set> ..."], default: ac_mm_params ac_mc_params ac_params)
 	cd $(CACE_DIR) && \
 	mkdir -p results/inverter && \
-	\
-	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_mm_params && \
-	cp _runs/RUN_*/parameters/ac_mm_params/Adc_ol_dB_mm.png results/inverter/ && \
-	cp _runs/RUN_*/parameters/ac_mm_params/fcu_mm.png results/inverter/ && \
-	rm -rf _runs/RUN_* && \
-	\
-	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_mc_params && \
-	cp _runs/RUN_*/parameters/ac_mc_params/Adc_ol_dB_mc.png results/inverter/ && \
-	cp _runs/RUN_*/parameters/ac_mc_params/fcu_mc.png results/inverter/ && \
-	rm -rf _runs/RUN_* && \
-	\
-	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_params && \
-	cp _runs/RUN_*/parameters/ac_params/Adc_ol_dB_vs_vdd.png results/inverter/ && \
-	cp _runs/RUN_*/parameters/ac_params/fcu_vs_vdd.png results/inverter/ && \
-	rm -rf _runs/RUN_* && \
-	\
+	$(foreach p,$(CACE_PARAMS), \
+	$(CACE_CMD) -p $(p) && \
+	$(foreach f,$(CACE_PLOTS_$(p)),cp _runs/RUN_*/parameters/$(p)/$(f).png results/inverter/ && ) \
+	rm -rf _runs/RUN_* && ) \
 	rm -rf _runs _docs netlist
 .PHONY: sim-cace
 

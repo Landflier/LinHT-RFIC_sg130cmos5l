@@ -41,6 +41,7 @@ sim_build/
 /macros/inverter/render/img/
 /macros/inverter/verification/drc/
 /macros/inverter/verification/lvs/
+/macros/inverter/verification/cace/results/
 /macros/counter/final/
 /macros/counter/netlist/
 /macros/counter/render/img/
