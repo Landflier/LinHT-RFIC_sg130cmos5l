@@ -148,8 +148,9 @@ Spectre format and runs VACASK on the PDK's own VACASK models
 `sg13_hv_svaricap`: the PDK model uses `v()` in a parameter expression, which VACASK rejects.
 [`scripts/vacask_patch_svaricap.py`](scripts/vacask_patch_svaricap.py) writes an exact
 patched copy to [`models/vacask/`](models/vacask/), and `sim-xschem` stops if that copy is
-stale against the PDK. The template's example macros (`inverter`, `counter`) still use
-ngspice, unchanged from upstream.
+stale against the PDK. The template's example macros run on VACASK too: `inverter`
+(schematic and post-layout testbenches, CACE) and `counter` (gate-level testbench on the
+hardened netlist with the PDK's transistor-level standard cells).
 
 Run `make help` at the top level, or in any macro, for the full target list.
 [`doc/template_flow.md`](doc/template_flow.md) documents every target, the Xschem

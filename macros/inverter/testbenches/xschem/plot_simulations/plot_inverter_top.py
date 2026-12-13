@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Simon Dorrer and Harald Pretl
 # SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
 # Author: Simon Dorrer
-# Description: Transient plots for the inverter top macro based on ngspice exports.
+# Description: Transient plots for the inverter top macro based on VACASK raw files
+#              (make sim-xschem TB=inverter_top_tb_tran first).
 # Created: 06.05.2026
 # Last Modified: 06.05.2026
 # ============================================
@@ -10,7 +11,7 @@
 # Imports
 import numpy as np
 import matplotlib.pyplot as plt
-import ngspice2python as ng
+import vacask2python as vc
 from pathlib import Path
 # ============================================
 
@@ -37,21 +38,14 @@ plt.rcParams.update({
 def main():
     # Resolve data and output paths relative to this script
     script_dir = Path(__file__).resolve().parent
-    data_dir = script_dir / "data"
     figures_dir = script_dir / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------
-    # 1. Load ngspice transient simulation data
+    # 1. Load VACASK transient simulation data (analysis tran_top)
     # ------------------------------------------------------------------
-    ngspice_file = data_dir / "inverter_top_tb_tran.txt"
-
-    time = ng.loadngspicecol(str(ngspice_file), "time")
-    vin = ng.loadngspicecol(str(ngspice_file), "v(vin)")
-    vout1 = ng.loadngspicecol(str(ngspice_file), "v(vout1)")
-    vout2 = ng.loadngspicecol(str(ngspice_file), "v(vout2)")
-    vout3 = ng.loadngspicecol(str(ngspice_file), "v(vout3)")
-    vout4 = ng.loadngspicecol(str(ngspice_file), "v(vout4)")
+    time, vin, vout1, vout2, vout3, vout4 = (np.real(v) for v in vc.loadvacask(
+        "tran_top.raw", "time", "vin", "vout1", "vout2", "vout3", "vout4"))
 
     # Display-friendly axis scale
     time_ms = time * 1e3

@@ -17,9 +17,8 @@ TOP = inverter_top
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 
@@ -115,38 +114,48 @@ TB ?= $(CELL)_tb_tran
 # Override with: make <target> SCRIPT=<scriptname>
 SCRIPT ?= plot_$(CELL)
 
-sim-xschem: ## Run TB simulation with Xschem in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+# Simulator for sim-xschem: VACASK only (spectre netlist). Models come from the
+# PDK's own VACASK tree ($PDK_ROOT/$PDK/libs.tech/vacask) through the container's
+# default .vacaskrc.toml (PDK is exported above). models/vacask/ adds only the
+# svaricap patch (see scripts/vacask_patch_svaricap.py) ahead of it.
+REPO_ROOT := $(abspath $(MAKEFILE_DIR)/../..)
+# Fails if models/vacask/ (the svaricap patch) is stale against the live PDK.
+_SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
+	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
+
+sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+	@test -f $(XSCHEM_TB_DIR)/$(TB).sch || { echo "ERROR: no testbench $(XSCHEM_TB_DIR)/$(TB).sch. Pass TB=<name> of a .sch in $(XSCHEM_TB_DIR)/, or start one from macros/_templates/template_tb.sch." >&2; exit 1; }
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
-		xschem set netlist_type spice; \
+		xschem set netlist_type spectre; \
 		set netlist_dir $(abspath $(XSCHEM_TB_DIR)/simulations); \
 		xschem save; \
 		write_data [save_params] $(abspath $(XSCHEM_TB_DIR)/simulations)/$(TB).save; \
 		xschem netlist \
 	' $(TB).sch
-	cd $(XSCHEM_TB_DIR)/simulations && ngspice -b $(TB).spice
+	cd $(XSCHEM_TB_DIR)/simulations && $(_SIM_CMD)
 .PHONY: sim-xschem
 
 sim-view-xschem: ## Plot Xschem simulation results (usage: make sim-view-xschem [SCRIPT=<scriptname>])
 	SHOW_PLOTS=1 python3 $(SIM_PLOT_DIR)/$(SCRIPT).py
 .PHONY: sim-view-xschem
 
-sim-cace: ## Run CACE simulations and collect result plots
+sim-cace: ## Run CACE (VACASK tool) simulations and collect result plots
 	cd $(CACE_DIR) && \
 	mkdir -p results/inverter && \
 	\
-	cace inverter.yaml -p ac_mm_params && \
+	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_mm_params && \
 	cp _runs/RUN_*/parameters/ac_mm_params/Adc_ol_dB_mm.png results/inverter/ && \
 	cp _runs/RUN_*/parameters/ac_mm_params/fcu_mm.png results/inverter/ && \
 	rm -rf _runs/RUN_* && \
 	\
-	cace inverter.yaml -p ac_mc_params && \
+	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_mc_params && \
 	cp _runs/RUN_*/parameters/ac_mc_params/Adc_ol_dB_mc.png results/inverter/ && \
 	cp _runs/RUN_*/parameters/ac_mc_params/fcu_mc.png results/inverter/ && \
 	rm -rf _runs/RUN_* && \
 	\
-	cace inverter.yaml -p ac_params && \
+	python3 $(REPO_ROOT)/scripts/cace/cace_vacask.py inverter.yaml -p ac_params && \
 	cp _runs/RUN_*/parameters/ac_params/Adc_ol_dB_vs_vdd.png results/inverter/ && \
 	cp _runs/RUN_*/parameters/ac_params/fcu_vs_vdd.png results/inverter/ && \
 	rm -rf _runs/RUN_* && \
@@ -159,6 +168,9 @@ sim-all: ## Simulate the macro
 	$(MAKE) sim-xschem TB=inverter_tb_tran
 	$(MAKE) sim-xschem TB=inverter_tb_dc_vout
 	$(MAKE) sim-xschem TB=inverter_top_tb_tran
+#	Post-layout: need the Magic RC PEX netlists of inverter and inverter_top (magic-verify-all)
+	$(MAKE) sim-xschem TB=inverter_tb_dc_vout_pex
+	$(MAKE) sim-xschem TB=inverter_top_tb_tran_pex
 	$(MAKE) sim-cace
 .PHONY: sim-all
 # ================================================================================================
@@ -283,7 +295,7 @@ klayout-drc: ## Run KLayout DRC of the CELL cell (usage: make klayout-drc [CELL=
 
 magic-drc: ## Run Magic DRC of the CELL cell (usage: make magic-drc [CELL=<cellname>])
 	mkdir -p $(DRC_RPT_DIR)
-	sak-drc.sh -d -m -f "*" -w $(DRC_RPT_DIR) $(LAY_DIR)/$(CELL).$(_GDS_EXT)
+	sak-drc.sh -d -m -w $(DRC_RPT_DIR) $(LAY_DIR)/$(CELL).$(_GDS_EXT)
 .PHONY: magic-drc
 # ================================================================================================
 
@@ -353,22 +365,22 @@ symbol-pex: ## Build the Xschem PEX symbol <CELL>_pex.sym from <CELL>.sym (usage
 klayout-pex: ## Run Parasitic Extraction with KPEX of the CELL cell (usage: make klayout-pex [CELL=<cellname>] [EXT_MODE=<1|2|3>])
 	mkdir -p $(NET_PEX_DIR)
 	$(MAKE) symbol-pex CELL=$(CELL)
-	PDK_UNDERSCORED=$$(echo $$PDK | sed -e 's/-/_/g'); \
 	case $(EXT_MODE) in \
 		1) echo "WARNING: KPEX does not support C-decoupled (C) mode yet, using C-coupled (CC) mode instead."; KPEX_MODE=CC ;; \
 		2) KPEX_MODE=CC ;; \
 		3) KPEX_MODE=RC ;; \
 		*) echo "Invalid EXT_MODE: $(EXT_MODE). Use 1, 2, or 3."; exit 1;; \
 	esac; \
-	kpex \
-	--pdk $$PDK_UNDERSCORED \
+	kpex extract \
+	--pdk $(PDK) \
 	--cell $(CELL) \
 	--schematic $(XSCHEM_SCH_DIR)/$(CELL).sch \
 	--gds $(LAY_DIR)/$(CELL).$(_GDS_EXT) \
 	--magic \
-	--magic_mode $$KPEX_MODE \
-	--out_dir $(NET_PEX_DIR) \
-	--out_spice $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	--magic-mode $$KPEX_MODE \
+	--magicrc $(PDK_ROOT)/$(PDK)/libs.tech/magic/$(PDK).magicrc \
+	--out-dir $(NET_PEX_DIR) \
+	--out-netlist $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 #	--2.5D
 #	--mode $$KPEX_MODE
 	sed -i 's/$(CELL)/$(CELL)_pex/g' $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
@@ -381,6 +393,7 @@ klayout-pex: ## Run Parasitic Extraction with KPEX of the CELL cell (usage: make
 		echo "No symbol $(XSCHEM_SCH_DIR)/$(CELL)_pex.sym found, skipping pin reorder."; \
 	fi
 	python3 $(SCRIPTS_DIR)/check_pex_ports.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
+	python3 $(REPO_ROOT)/scripts/pex_to_vacask.py $(NET_PEX_DIR)/$(CELL)_klayout_pex_$(EXT_MODE).spice
 .PHONY: klayout-pex
 
 magic-pex: ## Run Parasitic Extraction with Magic of the CELL cell (usage: make magic-pex [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>])
@@ -396,6 +409,7 @@ magic-pex: ## Run Parasitic Extraction with Magic of the CELL cell (usage: make 
 		echo "No symbol $(XSCHEM_SCH_DIR)/$(CELL)_pex.sym found, skipping pin reorder."; \
 	fi
 	python3 $(SCRIPTS_DIR)/check_pex_ports.py $(NET_PEX_DIR)/$(CELL)_magic_pex_$(EXT_MODE).spice
+	python3 $(REPO_ROOT)/scripts/pex_to_vacask.py $(NET_PEX_DIR)/$(CELL)_magic_pex_$(EXT_MODE).spice
 .PHONY: magic-pex
 # ================================================================================================
 

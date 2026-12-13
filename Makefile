@@ -568,14 +568,14 @@ release: ## Copy the gds, netlist files and chip renders to the release folder (
 regression: ## Regression test target for IIC-OSIC-TOOLS
 # 	Analog macro: inverter (Xschem + CACE + DRC/LVS/PEX + build-top)
 	$(MAKE) -C $(MACROS_DIR)/inverter sim-xschem TB=inverter_tb_dc_vout
-# 	ONE CACE run: the lightweight AC VDD sweep (no Monte-Carlo) to keep runtime short.
-	cd $(MACROS_DIR)/inverter/verification/cace && cace inverter.yaml -p ac_params && rm -rf _runs _docs netlist
+# 	ONE CACE run (VACASK tool): the lightweight AC corner sweep (no Monte-Carlo) to keep runtime short.
+	cd $(MACROS_DIR)/inverter/verification/cace && python3 $(CURDIR)/scripts/cace/cace_vacask.py inverter.yaml -p ac_params && rm -rf _runs _docs netlist
 # 	KLayout & Magic DRC, LVS and PEX of the inverter_top cell.
 	$(MAKE) -C $(MACROS_DIR)/inverter klayout-verify CELL=inverter_top
 	$(MAKE) -C $(MACROS_DIR)/inverter magic-verify CELL=inverter_top
 	$(MAKE) -C $(MACROS_DIR)/inverter build-top
 
-# 	Digital macro: counter (Verilator, Icarus, cocotb, yosys/FPGA, LibreLane, xspice)
+# 	Digital macro: counter (Verilator, Icarus, cocotb, yosys/FPGA, LibreLane, VACASK gate level)
 	$(MAKE) -C $(MACROS_DIR)/counter lint-verilog-all
 	$(MAKE) -C $(MACROS_DIR)/counter sim-rtl-verilog
 	$(MAKE) -C $(MACROS_DIR)/counter sim-rtl-cocotb
@@ -583,9 +583,9 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 # 	librelane-magicdrc: full RTL-to-GDS. KLayout DRC skipped for runtime.
 	$(MAKE) -C $(MACROS_DIR)/counter librelane-magicdrc
 	$(MAKE) -C $(MACROS_DIR)/counter copy-final
-# 	Gate-level flows that depend on the LibreLane outputs above.
+	$(MAKE) -C $(MACROS_DIR)/counter copy-netlist
+# 	Gate-level flows that depend on the LibreLane outputs above (sim-gl-xschem: VACASK, transistor-level cells).
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-cocotb
-	$(MAKE) -C $(MACROS_DIR)/counter generate-xspice
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-xschem
 
 # 	Top-level assembly

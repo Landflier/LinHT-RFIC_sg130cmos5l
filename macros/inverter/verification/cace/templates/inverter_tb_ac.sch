@@ -27,51 +27,14 @@ N 440 -850 440 -770 {lab=GND}
 N 520 -890 600 -890 {lab=vout}
 N 600 -890 600 -850 {lab=vout}
 N 600 -790 600 -770 {lab=GND}
-C {devices/code_shown.sym} 1220 -1070 0 0 {name=NGSPICE
-simulator=ngspice
-only_toplevel=false
-value="
-.include CACE\{DUT_path\}
-.temp CACE\{temp\}
-.options savecurrents klu method=gear reltol=1e-4 abstol=1e-15 gmin=1e-15 SEED=CACE[CACE\{seed=12345\} + CACE\{iterations=0\}]
-* Flag unsafe operating conditions (exceeds models' specified limits)
-.option warn=1
-.control
-
-* optran 0 0 0 1u 1m 0
-
-* save v(vin) v(vout)
-save all
-
-set num_threads=16
-
-* AC Analysis
-ac dec 101 1 1G
-
-* Open-loop gain
-let Aol=v(vout)/v(vin)
-let Aol_dB = vdb(Aol)
-
-* Measurements
-* 10Hz closed-loop gain
-meas ac Adc_ol_dB find Aol_dB when frequency = 10
-
-* Upper 3dB cut-off frequency
-let Amag_fc = Adc_ol_dB-3
-meas ac fcu find frequency when Aol_dB = Amag_fc FALL=1
-
-echo $&Adc_ol_dB $&fcu > CACE\{simpath\}/CACE\{filename\}_CACE\{N\}.data
-
-.endc
-"}
-C {devices/vsource.sym} 840 -650 0 0 {name=VDD value=CACE\{vdd\}}
+C {devices/vsource.sym} 840 -650 0 0 {name=VDD value="dc=vdd"}
 C {devices/capa.sym} 600 -820 0 0 {name=C2
 m=1
-value=CACE\{cload\}
+value=cload
 footprint=1206
 device="ceramic capacitor"}
 C {devices/lab_pin.sym} 640 -890 0 1 {name=l12 sig_type=std_logic lab=vout}
-C {devices/vsource.sym} 1020 -650 0 0 {name=VSS value=0 savecurrent=false}
+C {devices/vsource.sym} 1020 -650 0 0 {name=VSS value="dc=0"}
 C {devices/gnd.sym} 1020 -580 0 0 {name=l16 lab=GND}
 C {devices/lab_wire.sym} 1020 -720 0 0 {name=p1 sig_type=std_logic lab=VSS}
 C {devices/gnd.sym} 840 -580 0 0 {name=l2 lab=GND}
@@ -82,13 +45,37 @@ C {devices/gnd.sym} 440 -770 0 0 {name=l5 lab=GND}
 C {vdd.sym} 440 -970 0 0 {name=l9 lab=VDD}
 C {devices/lab_pin.sym} 280 -890 0 0 {name=l18 sig_type=std_logic lab=vin}
 C {devices/gnd.sym} 320 -770 0 0 {name=l57 lab=GND}
-C {devices/code_shown.sym} 1220 -1250 0 0 {name=MODEL only_toplevel=true
-format="tcleval( @value )"
-value="
-.lib cornerMOSlv.lib mos_CACE\{corner_mos\}
-.lib cornerMOShv.lib mos_CACE\{corner_mos\}
-.lib cornerRES.lib res_CACE\{corner_r\}
-"}
 C {inverter.sym} 440 -890 0 0 {name=x1}
-C {devices/vsource.sym} 320 -820 0 1 {name=vin spice_ignore=False value="dc CACE\{vcm\} ac 1"
+C {devices/vsource.sym} 320 -820 0 1 {name=vin spice_ignore=False value="dc=vcm mag=1"
 }
+C {simulator_commands.sym} 1220 -1250 0 0 {name=Libs_Vacask
+simulator=vacask
+only_toplevel=false
+value="
+include \\"sg13cmos5l_vacask_common.lib\\"
+// LV devices only. No cornerMOShv.lib: its *_stat section redefines num_sigmas
+// next to cornerMOSlv.lib's, which stops the Monte Carlo (tt_stat) runs.
+include \\"cornerMOSlv.lib\\" section=mos_CACE\{corner_mos\}
+include \\"cornerRES.lib\\" section=res_CACE\{corner_r\}
+include \\"cornerDIO.lib\\" section=dio_tt
+include \\"CACE\{DUT_path\}\\"
+"}
+C {simulator_commands.sym} 1220 -1070 0 0 {name=Script_VACASK
+simulator=vacask
+only_toplevel=false
+value="
+// Sources and the load C are schematic symbols; Xschem adds their VACASK
+// models. measure_ac.py reads the open-loop gain v(vout)/v(vin) from the
+// raw file: DC gain at 10 Hz and the upper -3 dB frequency.
+control
+  var vdd=CACE\{vdd\}
+  var vcm=CACE\{vcm\} cload=CACE\{cload\}
+  options temp=CACE\{temp\}
+  save v(vin) v(vout)
+  // One-sample Monte Carlo loop: draws only with a *_mismatch or *_stat
+  // corner section, otherwise it is a plain run. Raw file: mc1.1.ac1.raw.
+  mc mc1 samples=1 seed=CACE\{iterations=0\}
+    analysis ac1 ac from=1 to=1G mode=\\"dec\\" points=101
+  endmc
+endc
+"}
