@@ -63,15 +63,6 @@ page=1
 pages=1
 description="A short description of the circuit"
 lock=true}
-C {simulator_commands.sym} 10 -130 0 0 {name=Libs_Xyce
-simulator=xyce
-only_toplevel=false
-value="tcleval(
-.lib $::SG13G2_MODELS_XYCE/cornerMOSlv.lib mos_tt
-.lib $::SG13G2_MODELS_XYCE/cornerMOShv.lib mos_tt
-.lib $::SG13G2_MODELS_XYCE/cornerRES.lib res_typ
-.lib $::SG13G2_MODELS_XYCE/cornerDIO.lib dio_typ
-)"}
 C {simulator_commands.sym} 130 -130 0 0 {name=Libs_Vacask
 simulator=vacask
 only_toplevel=false
@@ -94,28 +85,6 @@ xschem raw_read $netlist_dir/tran1.raw tran
 xschem setprop rect 2 0 fullxzoom
 "
 }
-C {launcher.sym} 1490 -265 0 0 {name=h6
-descr=SimulateXyce
-tclcommand="
-# Setup the default simulation commands if not already set up
-# for example by already launched simulations.
-set_sim_defaults
-
-# Change the Xyce command. In the spice category there are currently
-# 5 commands (0, 1, 2, 3, 4). Command 3 is the Xyce batch
-# you can get the number by querying $sim(spice,n)
-set sim(spice,3,cmd) \{Xyce -plugin $env(PDK_ROOT)/$env(PDK)/libs.tech/xyce/plugins/Xyce_Plugin_PSP103_VA.so \\"$N\\"\}
-
-# change the simulator to be used (Xyce)
-set sim(spice,default) 3
-
-# Xyce uses the spice netlist format (update internal state, not just the Tcl var)
-xschem set netlist_type spice
-
-# run netlist and simulation
-xschem netlist
-simulate
-"}
 C {launcher.sym} 1490 -315 0 0 {name=h7
 descr=SimulateVACASK
 tclcommand="
@@ -132,7 +101,7 @@ set sim(spectre,default) 0
 
 # Switch the *internal* netlist type. simulate reads [xschem get netlist_type]
 # (not the Tcl var), so 'set netlist_type' alone would netlist as spectre but
-# still run ngspice. 'xschem set' updates both. NGSPICE/Xyce switch it back.
+# still run the spice-category default. 'xschem set' updates both.
 xschem set netlist_type spectre
 
 # Create FET/BIP .save file for operating-point annotation
@@ -142,14 +111,6 @@ write_data [save_params] $netlist_dir/[file rootname [file tail [xschem get curr
 # run netlist and simulation
 xschem netlist
 simulate
-"}
-C {simulator_commands.sym} 1230 -1150 0 0 {name=XYCE
-simulator=xyce
-only_toplevel=false
-value="
-.preprocess replaceground true
-.option temp=27
-.op
 "}
 C {simulator_commands.sym} 1350 -1150 0 0 {name=Script_VACASK
 simulator=vacask

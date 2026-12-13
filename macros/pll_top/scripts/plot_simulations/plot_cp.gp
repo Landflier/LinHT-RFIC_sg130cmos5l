@@ -1,12 +1,13 @@
 # SPDX-FileCopyrightText: 2026 TODO
 # SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
-# Description: Plots for the cp macro based on ngspice wrdata exports.
+# Description: Plots for the cp macro based on VACASK simulation results.
 #
-# The testbenches write whitespace-separated tables (one header line with the
-# vector names, then one row per point) into data/ via ngspice `wrdata` with
-# `set wr_vecnames` and `set wr_singlescale`. Keep design math (derived
-# metrics such as cut-off frequencies) in the ngspice control block (`meas`,
-# `deriv()`, ...) — this script only draws the exported results.
+# VACASK writes one raw file per analysis into testbenches/xschem/simulations/.
+# A Python script reads it (`from vacask.rawfile import rawread`), computes the
+# derived metrics (such as cut-off frequencies) and writes whitespace-separated
+# tables (one header line with the column names, then one row per point) into
+# data/. Keep that design math in the Python script; this script only draws
+# the exported results.
 #
 # Renders SVG + PDF into figures/ (no interactive windows). Usage (from
 # scripts/plot_simulations/):
@@ -14,8 +15,8 @@
 # or from the macro root:
 #   make sim-view-xschem CELL=cp
 #
-# See macros/inverter/scripts/plot_simulations/plot_inverter.gp for a
-# complete, worked example (Bode plot with extracted metrics, DC transfer).
+# See pfd_char.py (raw file to table) and plot_pfd.gp (table to figure) for a
+# worked VACASK example.
 
 DATA = 'data/cp_tb_tran.txt'   # TODO(pll_top): point at your export
 FIG  = 'figures/cp_tb_tran'

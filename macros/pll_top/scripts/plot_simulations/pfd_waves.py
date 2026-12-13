@@ -14,7 +14,7 @@
 
 import sys
 import numpy as np
-from rawfile import rawread
+from vacask.rawfile import rawread  # not the `rawfile` alias (xschem-sim skill)
 
 FREF = 10e6               # reference frequency [Hz], keep in sync with the TB
 T    = 1.0 / FREF

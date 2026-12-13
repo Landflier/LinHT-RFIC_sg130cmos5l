@@ -14,8 +14,8 @@ before the real design lands.
 [`macros/counter/`](../counter/) is the upstream digital example. Its RTL,
 cocotb and Verilog testbenches are worked examples. Its LibreLane config is
 not: `make librelane` there fails on IIC-OSIC-TOOLS 2026.11 (it lists `.lib`
-Liberty files, the PDK ships `.lib.gz`), and its XSPICE/ngspice gate-level
-path is an upstream leftover. This template's `flow/librelane/config.yaml`
+Liberty files, the PDK ships `.lib.gz`), and its SPICE gate-level
+simulation path is an upstream leftover. This template's `flow/librelane/config.yaml`
 runs on 2026.11; the template simulates with VACASK only and checks gate
 level with cocotb.
 

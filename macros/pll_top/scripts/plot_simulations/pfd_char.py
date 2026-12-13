@@ -19,7 +19,7 @@
 
 import sys
 import numpy as np
-from rawfile import rawread
+from vacask.rawfile import rawread  # not the `rawfile` alias (xschem-sim skill)
 
 trapz = np.trapezoid if hasattr(np, 'trapezoid') else np.trapz
 
