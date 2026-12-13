@@ -64,6 +64,7 @@ Run every command through the `osic-container` skill, from `macros/<macro>/`. In
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
+- 2026-12-13: the IP Makefiles (`ip/sg13cmos5l_ip__bondpad_70x70`, `ip/sg13cmos5l_ip__jku`, `ip/sg13cmos5l_ip__jku_names`) still passed `-f "*"` to `sak-drc.sh -m`, so `build-bondpad` and `build-logos` stopped with `The -f pattern <*> matches the top cell` (exit 3). Fixed; no Makefile in the repo passes it now. (#23)
 - 2026-12-02: `python3 -m vacask.ng2vc` converts a Magic PEX netlist but leaves dotted node names (`vss.t22`) unquoted; VACASK stops with `Syntax error, unexpected string`. Use `scripts/pex_to_vacask.py`. (Found writing this skill.)
 - 2026-12-02: an extracted netlist without `include "cornerRES.lib"` fails with `Master 'ptap1' not found`. (Found writing this skill.)
 - 2026-12-02: on 2026.11 `sak-drc.sh -m -f "*"` stops with `The -f pattern <*> matches the top cell`, and `kpex` needs the `extract` subcommand, dashed options (`--magic-mode`, `--out-dir`, `--out-netlist`), `--pdk ihp-sg13cmos5l` and an explicit `--magicrc` (its default is the SG13G2 one). The root, `pll_top`, analog-template, `inverter` and `counter` Makefiles are fixed; the digital template's `klayout-pex` still has the old `kpex` lines and no `pex_to_vacask.py` step (copy them from `macros/counter`). (Found moving to 2026.11; counter checked in #20.)

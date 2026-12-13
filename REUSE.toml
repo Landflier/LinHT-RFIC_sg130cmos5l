@@ -47,12 +47,12 @@ SPDX-FileCopyrightText = "2026 Simon Dorrer and Harald Pretl"
 SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
 
 [[annotations]]
-path = ["testbenches/xschem/*.sch", "testbenches/xschem/xschemrc", "testbenches/cocotb/*.gtkw", "testbenches/cocotb/*.surf.ron", "macros/*/testbenches/xschem/**", "macros/*/testbenches/cocotb/*.gtkw", "macros/*/testbenches/cocotb/*.surf.ron", "macros/*/testbenches/verilog/*.gtkw", "macros/*/testbenches/verilog/*.surf.ron"]
+path = ["testbenches/xschem/xschemrc", "testbenches/cocotb/*.gtkw", "testbenches/cocotb/*.surf.ron", "macros/*/testbenches/xschem/**", "macros/*/testbenches/cocotb/*.gtkw", "macros/*/testbenches/cocotb/*.surf.ron", "macros/*/testbenches/verilog/*.gtkw", "macros/*/testbenches/verilog/*.surf.ron"]
 SPDX-FileCopyrightText = "2026 Simon Dorrer and Harald Pretl"
 SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
 
 [[annotations]]
-path = ["testbenches/xschem/plot_simulations/data/**", "testbenches/xschem/plot_simulations/figures/**", "macros/*/testbenches/xschem/plot_simulations/data/**", "macros/*/testbenches/xschem/plot_simulations/figures/**", "macros/inverter/scripts/sizing/data/**", "macros/inverter/scripts/sizing/figures/**"]
+path = ["macros/*/testbenches/xschem/plot_simulations/data/**", "macros/*/testbenches/xschem/plot_simulations/figures/**", "macros/inverter/scripts/sizing/data/**", "macros/inverter/scripts/sizing/figures/**"]
 SPDX-FileCopyrightText = "2026 Simon Dorrer and Harald Pretl"
 SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
 
@@ -94,7 +94,7 @@ SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
 # Third-party files keep their original copyright and license.
 
 [[annotations]]
-path = ["ip/sg13cmos5l_io_custom/**", "testbenches/xschem/models/**"]
+path = ["ip/sg13cmos5l_io_custom/**"]
 SPDX-FileCopyrightText = "2024-2025 IHP PDK Authors"
 SPDX-License-Identifier = "Apache-2.0"
 

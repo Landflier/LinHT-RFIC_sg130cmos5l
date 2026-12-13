@@ -205,31 +205,49 @@ PDN_MACRO_CONNECTIONS:
 # Custom pad files for PADBARE
 PAD_LEFS:           dir::../../ip/sg13cmos5l_io_custom/lef/sg13cmos5l_io.lef
 PAD_VERILOG_MODELS: dir::../../ip/sg13cmos5l_io_custom/verilog/sg13cmos5l_io.v
+# The custom IOPadAnalog has a padbare pin; the PDK's pad SPICE models do not, and
+# Netgen LVS then fails on the inverter2 analog outputs (analog_PADBARE[2:3]).
+PAD_SPICE_MODELS:   dir::../../ip/sg13cmos5l_io_custom/spice/sg13cmos5l_io.spi
 
 # Technology LIBs
-LIB:
+# The 2026.11 PDK ships the standard-cell Liberty files as .lib.gz only.
+CELL_LIBS:
   "*_fast_1p32V_m40C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_fast_1p32V_m40C.lib
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_fast_1p32V_m40C.lib.gz
+
+  "*_fast_1p65V_m40C":
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_fast_1p65V_m40C.lib.gz
+
+  "*_slow_1p08V_125C":
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib.gz
+
+  "*_slow_1p35V_125C":
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p35V_125C.lib.gz
+
+  "*_typ_1p20V_25C":
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib.gz
+
+  "*_typ_1p50V_25C":
+    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p50V_25C.lib.gz
+
+# Liberty files of the custom IO pads (PAD_LEFS above), in place of the PDK's sg13cmos5l_io ones.
+PAD_LIBS:
+  "*_fast_1p32V_m40C":
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_fast_1p32V_3p6V_m40C.lib
 
   "*_fast_1p65V_m40C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_fast_1p65V_m40C.lib
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_fast_1p65V_3p6V_m40C.lib
 
   "*_slow_1p08V_125C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p08V_125C.lib
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_slow_1p08V_3p0V_125C.lib
 
   "*_slow_1p35V_125C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_slow_1p35V_125C.lib
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_slow_1p35V_3p0V_125C.lib
 
   "*_typ_1p20V_25C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_typ_1p2V_3p3V_25C.lib
 
   "*_typ_1p50V_25C":
-    - pdk_dir::libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p50V_25C.lib
     - dir::../../ip/sg13cmos5l_io_custom/lib/sg13cmos5l_io_typ_1p5V_3p3V_25C.lib
 
 # Corners
@@ -323,17 +341,17 @@ MACROS:
       # for multiple corners. This is not ideal but it allows us to proceed with the tapeout 
       # without waiting for IHP to characterize more corners.
       "*_fast_1p32V_m40C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib.gz
       "*_fast_1p65V_m40C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib.gz
       "*_slow_1p08V_125C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_slow_1p08V_125C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_slow_1p08V_125C.lib.gz
       "*_slow_1p35V_125C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib.gz
       "*_typ_1p20V_25C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_typ_1p20V_25C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_typ_1p20V_25C.lib.gz
       "*_typ_1p50V_25C":
-        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib
+        - pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_1024x32_c2_bm_bist_fast_1p32V_m55C.lib.gz
     instances:
       i_chip_core.sram_0:
         location: ["expr::365 + 70", "expr::365 + 130"]
