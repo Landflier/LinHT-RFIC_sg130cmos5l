@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Simon Dorrer and Harald Pretl
 # SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
 # Author: Simon Dorrer
-# Description: Transient plots for the counter macro based on ngspice exports.
+# Description: Transient plots for the counter macro based on VACASK raw files
+#              (make sim-gl-xschem first).
 # Created: 08.05.2026
 # Last Modified: 08.05.2026
 # ============================================
@@ -10,7 +11,7 @@
 # Imports
 import numpy as np
 import matplotlib.pyplot as plt
-import ngspice2python as ng
+import vacask2python as vc
 from pathlib import Path
 # ============================================
 
@@ -37,27 +38,15 @@ plt.rcParams.update({
 def main():
     # Resolve data and output paths relative to this script
     script_dir = Path(__file__).resolve().parent
-    data_dir = script_dir / "data"
     figures_dir = script_dir / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------
-    # 1. Load ngspice gate-level transient simulation data
+    # 1. Load VACASK gate-level transient simulation data (analysis tran_gl)
     # ------------------------------------------------------------------
-    ngspice_file = data_dir / "counter_top_tb_tran.txt"
-
-    data_time = ng.loadngspicecol(str(ngspice_file), "time") * 1e6
-    data_clock = ng.loadngspicecol(str(ngspice_file), "clock")
-    data_enable = ng.loadngspicecol(str(ngspice_file), "enable")
-    data_reset_n = ng.loadngspicecol(str(ngspice_file), "reset_n")
-    data_b0 = ng.loadngspicecol(str(ngspice_file), "b0")
-    data_b1 = ng.loadngspicecol(str(ngspice_file), "b1")
-    data_b2 = ng.loadngspicecol(str(ngspice_file), "b2")
-    data_b3 = ng.loadngspicecol(str(ngspice_file), "b3")
-    data_b4 = ng.loadngspicecol(str(ngspice_file), "b4")
-    data_b5 = ng.loadngspicecol(str(ngspice_file), "b5")
-    data_b6 = ng.loadngspicecol(str(ngspice_file), "b6")
-    data_b7 = ng.loadngspicecol(str(ngspice_file), "b7")
+    (data_time, data_clock, data_enable, data_reset_n, data_b0, data_b1, data_b2, data_b3, data_b4, data_b5, data_b6, data_b7) = (
+        np.real(v) for v in vc.loadvacask("tran_gl.raw", "time", "clock", "enable", "reset_n", "b0", "b1", "b2", "b3", "b4", "b5", "b6", "b7"))
+    data_time = data_time * 1e6
 
     # Subsample data for clearer plots and smaller CSV output.
     # data_time = data_time[1::4]

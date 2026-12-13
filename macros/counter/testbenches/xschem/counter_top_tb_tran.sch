@@ -128,91 +128,28 @@ N 1460 -600 1460 -580 {lab=bit6}
 N 1460 -520 1460 -450 {lab=b6}
 N 1500 -300 1500 -280 {lab=bit7}
 N 1500 -430 1500 -360 {lab=b7}
-C {devices/vsource.sym} 120 -650 0 0 {name=VDD value="1.5"}
+C {devices/vsource.sym} 120 -650 0 0 {name=VDD value="dc=vdd"}
 C {devices/gnd.sym} 120 -580 0 0 {name=l6 lab=GND}
 C {devices/vdd.sym} 120 -720 0 0 {name=l8 lab=VDD}
-C {devices/vsource.sym} 120 -390 0 0 {name=vclk value="pulse(0 1.5 0 10p 10p \{0.5/fclk\} \{1/fclk\})"
+C {devices/vsource.sym} 120 -390 0 0 {name=vclk value="type=\\\"pulse\\\" val0=0 val1=vdd delay=0 rise=10p fall=10p width=0.5/fclk period=1/fclk"
 }
 C {devices/lab_wire.sym} 120 -460 0 0 {name=p2 sig_type=std_logic lab=clock}
 C {devices/gnd.sym} 120 -320 0 0 {name=l1 lab=GND}
 C {devices/title-3.sym} 0 0 0 0 {name=l3 author="Simon Dorrer" rev=1.0 lock=true}
-C {devices/launcher.sym} 1700 -1580 0 0 {name=h2
-descr="Simulate" 
-tclcommand="xschem save; xschem netlist; file mkdir $netlist_dir; write_data [save_params] $netlist_dir/[file rootname [file tail [xschem get current_name]]].save; xschem simulate"
-}
-C {devices/launcher.sym} 1700 -1480 0 0 {name=h1
-descr="Load waves" 
-tclcommand="xschem raw_read $netlist_dir/[file rootname [file tail [xschem get current_name]]].raw tran"
-}
-C {code_shown.sym} 60 -1510 0 0 {name=NGSPICE
-only_toplevel=false
-value="
-*Post-Layout Simulation (PEX), used by the counter_top_pex DUT
-.include ../../../netlist/pex/counter_top_magic_pex_3.spice
-*True Mixed Signal Simulation (.xspice)
-.include ../../../netlist/xspice/counter_top.xspice
-.param VDD=1.5
-.temp 27
-.param fclk=50e6
-.csparam fclk=fclk
-.options savecurrents klu method=gear reltol=1e-3 abstol=1e-12 gmin=1e-12 rshunt=1e14
-.control
-
-set num_threads=8
-
-save all
-
-* User Constants
-let tstop = 10u
-let tstep = 1/fclk
-
-* Operating Point Analysis
-op
-remzerovec
-write @schname\\\\.raw
-set appendwrite
-
-* Transient Analysis
-tran $&tstep $&tstop
-write @schname\\\\.raw
-
-plot v(clock) v(enable) v(reset_n)
-plot v(b7) v(b6) v(b5) v(b4) v(b3) v(b2) v(b1) v(b0)
-
-* Writing Data
-unset appendwrite
-set wr_vecnames
-set wr_singlescale
-wrdata ../plot_simulations/data/@schname\\\\.txt clock enable reset_n b0 b1 b2 b3 b4 b5 b6 b7
-
-*quit
-.endc"}
 C {devices/lab_wire.sym} 500 -720 0 0 {name=p1 sig_type=std_logic lab=reset_n}
 C {devices/gnd.sym} 500 -580 0 0 {name=l2 lab=GND}
-C {devices/vsource.sym} 500 -650 0 0 {name=vrst value="pulse(0 1.5 \{1/fclk\} 10p 10p \{0.5/fclk*800\} \{1/fclk*600\} 1)"
+C {devices/vsource.sym} 500 -650 0 0 {name=vrst value="type=\\\"pulse\\\" val0=0 val1=vdd delay=1/fclk rise=10p fall=10p width=400/fclk period=1"
 }
 C {devices/gnd.sym} 500 -320 0 0 {name=l9 lab=GND}
-C {devices/vsource.sym} 500 -390 0 0 {name=ven value="pulse(1.5 0 \{4/fclk\} 10p 10p \{0.5/fclk*100\} \{1/fclk*100\} 1)"
+C {devices/vsource.sym} 500 -390 0 0 {name=ven value="type=\\\"pulse\\\" val0=vdd val1=0 delay=4/fclk rise=10p fall=10p width=50/fclk period=1"
 }
 C {devices/lab_wire.sym} 500 -460 0 0 {name=p11 sig_type=std_logic lab=enable}
-C {devices/launcher.sym} 1700 -1530 0 0 {name=h3
-descr="Annotate OP" 
-tclcommand="set show_hidden_texts 1; xschem annotate_op"
-}
 C {devices/lab_wire.sym} 960 -500 0 0 {name=p10 sig_type=std_logic lab=clock}
 C {devices/lab_wire.sym} 960 -380 0 0 {name=p12 sig_type=std_logic lab=reset_n}
 C {devices/gnd.sym} 1100 -320 0 0 {name=l7 lab=GND}
 C {devices/vdd.sym} 1100 -560 0 0 {name=l10 lab=VDD}
 C {devices/lab_wire.sym} 960 -440 0 0 {name=p13 sig_type=std_logic lab=enable}
 C {devices/lab_wire.sym} 1540 -440 0 1 {name=p14 sig_type=std_logic lab=b[0..7]}
-C {devices/code_shown.sym} 2000 -1590 0 0 {name=MODEL only_toplevel=true
-format="tcleval( @value )"
-value="
-.lib cornerMOSlv.lib mos_tt
-.lib cornerMOShv.lib mos_tt
-.lib cornerRES.lib res_typ
-.lib cornerDIO.lib dio_tt
-"}
 C {counter_top.sym} 1100 -440 0 0 {name=x1}
 C {devices/lab_wire.sym} 1220 -600 1 0 {name=p3 sig_type=std_logic lab=bit0}
 C {bus_tap.sym} 1210 -440 0 0 {name=l4 lab=0}
@@ -270,12 +207,81 @@ value=1k
 footprint=1206
 device=resistor
 m=1}
-C {devices/code_shown.sym} 60 -1630 0 0 {name=SAVE only_toplevel=true
-format="tcleval( @value )"
-value="
-.include [file rootname [file tail [xschem get schname]]].save
-"}
 C {counter_top.sym} 1320 -1140 0 0 {name=x2
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
 C {counter_top_pex.sym} 1320 -860 0 0 {name=x3
-spice_ignore=true}
+spice_ignore=true
+spectre_ignore=true}
+C {simulator_commands.sym} 2000 -1590 0 0 {name=Libs_Vacask
+simulator=vacask
+only_toplevel=false
+value="
+include \\"sg13cmos5l_vacask_common.lib\\"
+include \\"cornerMOSlv.lib\\" section=mos_tt
+include \\"cornerMOShv.lib\\" section=mos_tt
+include \\"cornerRES.lib\\" section=res_typ
+include \\"cornerDIO.lib\\" section=dio_tt
+// Gate-level DUT: the hardened counter_top netlist (make generate-vacask). The
+// file starts with an include of the PDK's transistor-level standard cells.
+include \\"../../../netlist/spice/counter_top_gl.inc\\"
+"}
+C {simulator_commands.sym} 60 -1510 0 0 {name=Script_VACASK
+simulator=vacask
+only_toplevel=false
+value="
+// Sources and loads are schematic symbols; Xschem adds their VACASK models.
+// Values in 'var' are visible to the netlist and to the control block.
+// The reset and enable pulses fire once (period=1 s is beyond the run).
+control
+  var vdd=1.5 fclk=50e6
+  options temp=27 reltol=1e-3 abstol=1e-12
+  save v(clock) v(enable) v(reset_n) v(b0) v(b1) v(b2) v(b3) v(b4) v(b5) v(b6) v(b7)
+  analysis op1 op
+  // 100 clock periods at 50 MHz (raw: tran_gl.raw): reset release, 50-cycle
+  // enable pause, counting. Every transistor of the cells is simulated, about
+  // 100 s per microsecond on one CPU.
+  analysis tran_gl tran stop=2u step=10p maxstep=0.1/fclk
+endc
+"}
+C {launcher.sym} 1700 -1580 0 0 {name=h7
+descr=SimulateVACASK
+tclcommand="
+# Setup the default simulation commands if not already set up
+# for example by already launched simulations.
+set_sim_defaults
+
+# In the spectre netlist category, command #0 is VACASK. --extra-tomlfile adds
+# the repo's .vacaskrc.toml, which puts the svaricap patch ahead of the PDK's
+# VACASK models (run make sim-xschem once if it reports the patch stale). LINHT_ROOT is exported by
+# the xschemrc; PDK_ROOT comes from sak-pdk.
+set sim(spectre,0,cmd) \{vacask --extra-tomlfile \\"$env(LINHT_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml\\" \\"$N\\"\}
+set sim(spectre,default) 0
+
+# Switch the *internal* netlist type. simulate reads [xschem get netlist_type]
+# (not the Tcl var), so 'set netlist_type' alone would netlist as spectre but
+# still run the default spice simulator. 'xschem set' updates both.
+xschem set netlist_type spectre
+
+# Create FET/BIP .save file for operating-point annotation
+file mkdir $netlist_dir
+write_data [save_params] $netlist_dir/[file rootname [file tail [xschem get current_name]]].save
+
+# run netlist and simulation
+xschem netlist
+simulate
+"}
+C {devices/launcher.sym} 1700 -1530 0 0 {name=h3
+descr="OP annotate"
+tclcommand="
+# VACASK names each raw file after its analysis: 'analysis op1 op' writes op1.raw
+xschem annotate_op $netlist_dir/op1.raw
+"
+}
+C {devices/launcher.sym} 1700 -1480 0 0 {name=h4
+descr="Load waves"
+tclcommand="
+# VACASK names each raw file after its analysis.
+xschem raw_read $netlist_dir/tran_gl.raw tran
+"
+}
