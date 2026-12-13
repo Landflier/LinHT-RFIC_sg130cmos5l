@@ -4,11 +4,11 @@
 # (testbenches/xschem/pdf_tb.sch).
 #
 # Inputs are whitespace-separated tables produced from the VACASK raw file by
-# the python reducers (VACASK has no ngspice-style `meas`, so the averaging /
+# the python reducers (VACASK has no `meas` statement, so the averaging /
 # extraction math lives there — this script only draws the exported tables).
 # From scripts/plot_simulations/:
-#   python3 pfd_char.py  ../../schematic/xschem/simulations/tran1.raw    > data/pfd_char.dat
-#   python3 pfd_waves.py ../../schematic/xschem/simulations/tran1.raw 90 > data/pfd_waves.dat
+#   python3 pfd_char.py  ../../testbenches/xschem/simulations/tran1.raw    > data/pfd_char.dat
+#   python3 pfd_waves.py ../../testbenches/xschem/simulations/tran1.raw 90 > data/pfd_waves.dat
 #   gnuplot plot_pfd.gp
 # or from the macro root:
 #   make sim-view-xschem CELL=pfd
