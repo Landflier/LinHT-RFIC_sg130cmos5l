@@ -98,8 +98,10 @@ parameters:
         maximum:
           value: any
     tool:
-      ngspice:
+      vacask:
         template: inverter_tb_ac.sch
+        raw: mc1.1.ac1.raw
+        measure: measure_ac.py
         format: ascii
         suffix: .data
         variables: [Adc_ol_dB, fcu]
@@ -200,8 +202,10 @@ parameters:
         maximum:
           value: any
     tool:
-      ngspice:
+      vacask:
         template: inverter_tb_ac.sch
+        raw: mc1.1.ac1.raw
+        measure: measure_ac.py
         collate: iterations
         format: ascii
         suffix: .data
@@ -267,8 +271,10 @@ parameters:
         maximum:
           value: any
     tool:
-      ngspice:
+      vacask:
         template: inverter_tb_ac.sch
+        raw: mc1.1.ac1.raw
+        measure: measure_ac.py
         collate: iterations
         format: ascii
         suffix: .data
