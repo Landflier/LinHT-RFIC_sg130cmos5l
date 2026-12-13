@@ -561,8 +561,9 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 
 # 	Top-level assembly. No final/ of the IPs and the example macros is committed, so the
 # 	steps above and build-logos (both logos) produce every view the chip config reads.
-# 	init-submodules is not run: no submodule gitlink is committed (flow/artistic is
-# 	gitignored), and git cannot run in a worktree mounted into the container.
+# 	init-submodules is not run: .gitmodules names flow/artistic, but no git submodule
+# 	commit is recorded (the path is gitignored), so the step does nothing in a clone,
+# 	and git cannot run in a worktree mounted into the container.
 	$(MAKE) build-bondpad
 	$(MAKE) build-logos
 # 	Chip RTL: cocotb reads the .vh stubs of the inverter, the bondpad and both logos.
