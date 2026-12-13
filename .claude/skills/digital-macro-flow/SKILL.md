@@ -16,7 +16,7 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
    make init-submodule MACRO=<macro> SUB=<sub> TYPE=digital   # extra module: rtl/<sub>.sv + Verilog and cocotb testbenches
    ```
 
-   Done when the script prints `Initialized …`. Replace the `TODO` author fields (`analog-macro-flow` Gotchas). A submodule then needs `lint-verilog CELL=<sub>` in `lint-verilog-all` and its file in `MODULES_SYNTH`, and in `VERILOG_FILES` of `flow/librelane/config.yaml`; its scaffolded testbenches need port fixes first (see Gotchas).
+   Replace the `TODO` author fields (`analog-macro-flow` Gotchas). A submodule then needs `lint-verilog CELL=<sub>` in `lint-verilog-all` and its file in `MODULES_SYNTH`, and in `VERILOG_FILES` of `flow/librelane/config.yaml`; its scaffolded testbenches need port fixes first (see Gotchas). Done when the script prints `Initialized …`, no scaffolded file carries a `TODO` author, and a submodule is listed in all three places.
 
 2. **RTL and lint.** Write `rtl/constants.sv` (shared `` `define``s, compiled first), `rtl/<cell>.sv`, `rtl/<top>.sv`.
 
@@ -33,7 +33,7 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
    make sim-rtl-cocotb                # cocotb + Icarus; CELL=<sub> for a submodule
    ```
 
-   Done when Icarus prints `PASS: simulation complete.` and the cocotb summary reads `FAIL=0`. The cocotb exit status is no proof (see Gotchas). Waves: `testbenches/cocotb/sim_build/<top>.fst`.
+   The cocotb exit status is no proof (see Gotchas). Waves: `testbenches/cocotb/sim_build/<top>.fst`. Done when Icarus prints `PASS: simulation complete.` and the cocotb summary reads `FAIL=0`.
 
 4. **Harden.** Set `DIE_AREA`, `CLOCK_PERIOD` and the pin sides in `flow/librelane/config.yaml` and `pin_order.cfg`, then run with the long-run pattern of `osic-container`:
 
@@ -41,7 +41,7 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
    make build-top     # librelane, copy-reports, copy-final, copy-netlist, copy-render, render-gds
    ```
 
-   Done when it exits 0 and `verification/` shows: `stapostpnr_summary.rpt` 0 setup and 0 hold violations at all six corners, `lvs.netgen.rpt` `Circuits match uniquely.`, `drc.magic.rpt` `COUNT: 0`, every rule 0 in `drc.klayout.json`. `make librelane` alone reruns only the flow; its run directory is `flow/librelane/runs/RUN_<date>/`.
+   `make librelane` alone reruns only the flow; its run directory is `flow/librelane/runs/RUN_<date>/`. Done when it exits 0 and `verification/` shows: `stapostpnr_summary.rpt` 0 setup and 0 hold violations at all six corners, `lvs.netgen.rpt` `Circuits match uniquely.`, `drc.magic.rpt` `COUNT: 0`, every rule 0 in `drc.klayout.json`.
 
 5. **Symbol.** For a new macro, once: `make symbol-gl` writes `schematic/xschem/<top>.sym` from `netlist/pnl/<top>.pnl.v`. Edit it by hand and commit it; it is a source file. After every later hardening run, `make symbol-check`. Done when `symbol-check` exits 0 and prints `<n> pins match the <n> ports`.
 
@@ -53,24 +53,22 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
 
    It reads `final/nl/`, so it runs after step 4. Done when the cocotb summary reads `FAIL=0` (same tests as step 3).
 
-7. **Behavioral model for VACASK.** A digital block inside a closed-loop analog simulation (the PLL) is a Verilog-A model, not its netlist. The gate level stays checked by step 6. The worked model is `models/verilog-a/mash111/`: `mash111.va`, a Makefile, and `compare_mash111.py`, which runs VACASK and checks the model against the Python golden model cycle for cycle. From the repo root:
+7. **Behavioral model for VACASK.** A digital block inside a closed-loop analog simulation (the PLL) is a Verilog-A model, not its netlist; step 6 checks the gate level. The worked model is `models/verilog-a/mash111/`: `mash111.va`, a Makefile, and `compare_mash111.py`, which runs VACASK and checks the model against the Python golden model cycle for cycle. A new model `models/verilog-a/<model>/` gets the same three files; read the Gotchas before writing one. From the repo root:
 
    ```sh
-   make -C models/verilog-a/mash111 osdi      # openvaf-r -> mash111.osdi (gitignored)
-   make -C models/verilog-a/mash111 compare   # builds, then checks 6 cases x 4200 cycles
+   make -C models/verilog-a/<model> osdi      # openvaf-r -> <model>.osdi (gitignored)
+   make -C models/verilog-a/<model> compare   # builds, then checks against the golden model
    ```
 
-   Done when `compare` prints `PASS: …` and exits 0. A new model gets the same three files. Read the openvaf-r and instance-parameter entries in the `xschem-sim` Gotchas before writing one.
-
-   In an Xschem testbench, put the model into a `simulator_commands.sym` block with `simulator=vacask` (path relative to `testbenches/xschem/simulations/`, where VACASK runs):
+   In an Xschem testbench (start from `testbenches/xschem/<cell>_tb_op.sch`), put the model into a `simulator_commands.sym` block with `simulator=vacask` (path relative to `testbenches/xschem/simulations/`, where VACASK runs):
 
    ```
-   load "../../../../../models/verilog-a/mash111/mash111.osdi"
-   model mash mash111
-   xmash (clk VDD ndiv) mash frac_word=648119 n_integer=67   // rst_n tied high; drive it for a reset
+   load "../../../../../models/verilog-a/<model>/<model>.osdi"
+   model <name> <module>
+   x<inst> (<nodes>) <name> <param>=<value> ...
    ```
 
-   Run it with `xschem-sim` (`make sim-xschem TB=<tb>`). Done when the testbench output matches the model's golden reference.
+   Run it with `xschem-sim` (`make sim-xschem TB=<tb>`). Done when `compare` prints `PASS: …` and exits 0, and the testbench log shows `Running analysis` for every analysis.
 
 8. **Handoff.** `make build-top` has copied the views from the gitignored `flow/final/`: `final/{gds,lef,lib,nl,pnl,spef,vh}/`, `netlist/{nl,pnl,spice}/`, `verification/*.rpt`, `render/img/`; `magic-pex` (step 9) adds `netlist/pex/<top>_magic_pex_3.spice` and `schematic/xschem/<top>_pex.sym`. None is gitignored: commit them with the RTL they came from. Done when `final/gds/<top>.gds`, `final/lef/<top>.lef`, `final/lib/nom_*/` (six corners) and `final/vh/<top>.vh` exist and step 6 passes on that `final/nl/`.
 
@@ -89,7 +87,6 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
 - MASH model on 2026.11 (#16): `osdi` 0, 0.6 s; `compare` 0, 11.3 s, `PASS: 6 cases x 4200 cycles`.
 - `macros/counter` on 2026.11 (#16): `lint-verilog-all` 0, 0.5 s; `sim-rtl-verilog` 0, 0.06 s; `sim-rtl-cocotb` 0, 1.8 s (`TESTS=4 PASS=4 FAIL=0`); `librelane` 2, 1.1 s (stale `.lib` paths, see Gotchas). It has no committed `final/`, so its gate level was not run.
 - `sim-xschem` in the digital template is the same VACASK target as in the analog template (`xschem-sim`). The hardened `netlist/spice/<top>.spice` and the `magic-pex` output are SPICE; VACASK reads them only after `scripts/pex_to_vacask.py` (`layout-verify`).
-- Gitignored: `flow/final/`, `flow/librelane/runs/`, `testbenches/cocotb/sim_build/`, `*.vcd`, `*.log`, `testbenches/xschem/simulations/`, `*.osdi` (`models/verilog-a/mash111/.gitignore`).
 
 ## Gotchas
 
@@ -99,3 +96,6 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
 - 2026-12-13: `make init-submodule TYPE=digital` copies the core-cell RTL (`reset_i`) but the top-level testbenches (`reset_n_i`), so the new `sim-rtl-verilog CELL=<sub>` fails to elaborate and `sim-rtl-cocotb CELL=<sub>` fails its test until the ports agree. (#16)
 - 2026-12-13: LibreLane 3.1 on 2026.11 rejects a comment line before the first `#N`/`#S`/`#E`/`#W` in `pin_order.cfg` (`identifier/regex '#' requires a direction to be set first`, step `Odb.CustomIOPlacement`). The template's `TODO` line moved into `config.yaml`. (#16)
 - 2026-12-13: the 2026.11 PDK ships the standard-cell Liberty files as `.lib.gz`; a config listing `….lib` stops LibreLane at load (`Path provided for variable 'CELL_LIBS…' is invalid`). The template now lists `.lib.gz` under `CELL_LIBS`; `macros/counter` and the chip-level `flow/librelane/config.yaml` still list `.lib` (`counter` also uses one in `generate-xspice`). (#16)
+- 2026-12-13: `openvaf-r` keeps no Verilog-A state between evaluations: module variables restart at 0 on every Newton iteration, an `@(initial_step)` body runs on every evaluation, and `@(cross)`, `@(timer)` and `transition()` do not compile. A hard `if` on `V(clk)` driving `V(out) <+` aborts the transient (`Timestep too small`). Keep clocked state in internal nodes (master-slave latches with `ddt`, `tanh` clock gates, see `models/verilog-a/mash111/mash111.va`). (Found building the MASH model, #15.)
+- 2026-12-13: a Verilog-A parameter is settable on a VACASK instance line only with `type = "instance"` in its attribute (else `Parameter 'x' not found`; it is a model parameter), and VACASK sees the name in lower case (`n_integer=`, not `N_integer=`). (Found building the MASH model, #15.)
+- 2026-12-13: `openvaf-r` has no `genvar`, and node bus bit-selects need constant indices; unroll repeated node code with `` `define `` macros. (Found building the MASH model, #15.)
