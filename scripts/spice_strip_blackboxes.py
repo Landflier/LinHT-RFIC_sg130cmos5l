@@ -24,15 +24,21 @@ import sys
 from pathlib import Path
 
 
+def statement_end(lines, i):
+    """Return the index after the statement at `lines[i]` and its `+` continuation lines."""
+    j = i + 1
+    while j < len(lines) and lines[j].startswith("+"):
+        j += 1
+    return j
+
+
 def strip_blackboxes(lines):
     """Return `lines` without empty .subckt/.ends pairs, and the dropped cell names."""
     out, dropped, i = [], [], 0
     while i < len(lines):
         line = lines[i]
         if line.lower().startswith(".subckt"):
-            j = i + 1
-            while j < len(lines) and lines[j].startswith("+"):
-                j += 1
+            j = statement_end(lines, i)
             if j < len(lines) and lines[j].lower().startswith(".ends"):
                 if out and out[-1].lower().startswith("* black-box entry subcircuit"):
                     out.pop()
@@ -49,9 +55,7 @@ def drop_instances(lines, pattern):
     cell = re.compile(pattern)
     out, dropped, i = [], 0, 0
     while i < len(lines):
-        j = i + 1
-        while j < len(lines) and lines[j].startswith("+"):
-            j += 1
+        j = statement_end(lines, i)
         words = " ".join(l.lstrip("+") for l in lines[i:j]).split()
         if words and words[0][:1] in "Xx" and cell.match(words[-1]):
             dropped += 1
