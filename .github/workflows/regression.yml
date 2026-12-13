@@ -88,10 +88,10 @@ jobs:
         # not in a bin/ dir) are then "not found". Replicate the entrypoint by
         # sourcing the image's single source of truth for the environment and
         # persist the result so every subsequent step sees the full toolchain.
-        # Only the tool environment is persisted: the script sets the image's
-        # default PDK (ihp-sg13g2) with its PDKPATH, STD_CELL_LIBRARY and
-        # KLAYOUT_PATH, which would override the job's PDK. The Makefiles pin
-        # ihp-sg13cmos5l and derive those variables from it.
+        # Only the tool environment is persisted: the script resets PDK to the
+        # image default (ihp-sg13g2) and sets PDKPATH, STD_CELL_LIBRARY and
+        # KLAYOUT_PATH for it, none of which belongs in the later steps. The
+        # Makefiles pin ihp-sg13cmos5l and derive those variables from it.
         shell: bash
         run: |
           set -a

@@ -57,6 +57,7 @@ The host has no EDA tools. Every tool and every `make` target of this repo runs 
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
+- 2026-12-13: `pip install` into a venv under `bash -lc` skips packages the login `PYTHONPATH` already provides, so the tool fails outside the login shell (`reuse`: `No module named 'click'`). Install with `env -u PYTHONPATH <venv>/bin/pip install ...`. (#24)
 - 2026-12-13: root `make regression` in a worktree stopped at `init-submodules` (`fatal: not a git repository: /home/.../.git/worktrees/...`, exit 2), the git-in-worktree failure below. `.gitmodules` lists `flow/artistic`, but no submodule commit is recorded, so the step did nothing in a clone either; the regression no longer runs it. (#23)
 - 2026-12-13: `git` inside the container fails in a git worktree (`fatal: not a git repository: /home/...`), because the worktree's `.git` file holds a host path. Run `git` on the host. (Found working on #15.)
 - 2026-12-02: `bash -c` (non-login) leaves `xschem`, `ngspice`, `vacask`, `klayout`, `magic` off `PATH`. Use `bash -lc`. (Found writing this skill.)
