@@ -57,4 +57,5 @@ The host has no EDA tools. Every tool and every `make` target of this repo runs 
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
+- 2026-12-13: `git` inside the container fails in a git worktree (`fatal: not a git repository: /home/...`), because the worktree's `.git` file holds a host path. Run `git` on the host. (Found working on #15.)
 - 2026-12-02: `bash -c` (non-login) leaves `xschem`, `ngspice`, `vacask`, `klayout`, `magic` off `PATH`. Use `bash -lc`. (Found writing this skill.)

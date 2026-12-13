@@ -1,0 +1,145 @@
+// MASH 1-1-1 delta-sigma modulator, behavioral model for VACASK (OpenVAF-reloaded, OSDI 0.4).
+//
+// Arithmetic and reset follow python_model/mash111/mash111.py (Mash111, width 20) and
+// docs/mash_interface.md: three 20-bit accumulators and the error-cancellation network
+//   C[n] = c1[n-2] + c2[n-1] - c2[n-2] + c3[n] - 2*c3[n-1] + c3[n-2],   -3 <= C <= +4.
+// Rising clock edge n performs Mash111.step(frac_word) and the output then holds
+//   V(ndiv) = vunit * (N_integer + C[n])
+// until the next rising edge.
+//
+// Ports
+//   clk    input   rising edge = one step (gating window vth +/- vsw)
+//   rst_n  input   active low, below vth: state and C go to zero (asynchronous assertion);
+//                  edges while it is low are ignored. Tie high when unused.
+//   ndiv   output  modulus as a voltage, ideal source, continuous in time
+//
+// How state is kept: OpenVAF has no @(cross) or transition(), runs @(initial_step) bodies on
+// every evaluation, and does not keep module variables between evaluations. The state
+// therefore lives in internal nodes, as master-slave flip-flops built from two latches. A
+// latch node n obeys
+//   I(n) <+ ddt(cl*V(n)) + gt*gate*(V(n) - target) + gk*(V(n) - round(V(n)))
+// It tracks its target while its gate is open and holds while it is closed, and a weak
+// keeper pulls it to the nearest integer. The master is open while clk < vth - vsw and
+// tracks the next state, computed from the rounded slave values. The slave is open while
+// clk > vth + vsw and copies the master. Each accumulator is stored as five hex digits (one
+// node per digit), so every stored value is a small integer and rounding keeps the
+// arithmetic exact. The six carry delays are single-bit flip-flops, and the output
+// C (-3..+4) has its own flip-flop.
+//
+// Timing: the slave settles with time constant tlatch after the clock passes vth + vsw.
+// Clock high and low phases must each last many tlatch (default 20 ps).
+
+`include "disciplines.vams"
+
+`define RD(n) floor(V(n) + 0.5)
+// Master and slave latch of one flip-flop; rz = 1 in reset forces both to zero.
+`define MASTER(n, tgt) I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * gm * (V(n) - (tgt)) + rz * V(n)) + gk * (V(n) - `RD(n));
+`define SLAVE(n, m)    I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * gs * (V(n) - V(m)) + rz * V(n)) + gk * (V(n) - `RD(n));
+// Hex digit i (0 = least significant) of a non-negative integer-valued real x < 2^20
+`define DIGIT(x, i) (floor((x) / pow(16, i)) - 16 * floor((x) / pow(16, (i) + 1)))
+
+module mash111(clk, rst_n, ndiv);
+    input clk, rst_n;
+    output ndiv;
+    electrical clk, rst_n, ndiv;
+
+    // Master (m*) and slave (s*) nodes: accumulator digits, carry delays, output C
+    electrical m1_0, m1_1, m1_2, m1_3, m1_4, s1_0, s1_1, s1_2, s1_3, s1_4;
+    electrical m2_0, m2_1, m2_2, m2_3, m2_4, s2_0, s2_1, s2_2, s2_3, s2_4;
+    electrical m3_0, m3_1, m3_2, m3_3, m3_4, s3_0, s3_1, s3_2, s3_3, s3_4;
+    electrical mc1d1, mc1d2, mc2d1, mc2d2, mc3d1, mc3d2, sc1d1, sc1d2, sc2d1, sc2d2, sc3d1, sc3d2;
+    electrical my, sy;
+
+    (*desc = "Fractional word, unsigned Q0.20", type = "instance"*)
+        parameter integer frac_word = 0 from [0:1048575];
+    (*desc = "Integer division value", type = "instance"*)
+        parameter integer N_integer = 0;
+    (*desc = "Clock and reset threshold", type = "instance", units = "V"*)
+        parameter real vth = 0.6;
+    (*desc = "Half width of the clock dead band between master and slave", type = "instance", units = "V"*)
+        parameter real vsw = 0.1 from (0:inf);
+    (*desc = "Output voltage per modulus count", type = "instance", units = "V"*)
+        parameter real vunit = 1.0 from (0:inf);
+    (*desc = "Latch tracking time constant", type = "instance", units = "s"*)
+        parameter real tlatch = 20e-12 from (0:inf);
+
+    real cl, gt, gk, gm, gs, rz;
+    real a1, a2, a3, x1, x2, x3, k1, k2, k3, y;
+
+    analog begin
+        cl = 1e-12;
+        gt = cl / tlatch;
+        gk = 1e-3 * gt;
+        // Gates: master open with clock low, slave open with clock high, dead band between
+        gm = 0.5 * (1 - tanh((V(clk) - (vth - vsw)) / (0.1 * vsw)));
+        gs = 0.5 * (1 + tanh((V(clk) - (vth + vsw)) / (0.1 * vsw)));
+        rz = 0.5 * (1 - tanh((V(rst_n) - vth) / (0.1 * vsw)));
+
+        // Present state from the slaves
+        a1 = `RD(s1_0) + 16 * `RD(s1_1) + 256 * `RD(s1_2) + 4096 * `RD(s1_3) + 65536 * `RD(s1_4);
+        a2 = `RD(s2_0) + 16 * `RD(s2_1) + 256 * `RD(s2_2) + 4096 * `RD(s2_3) + 65536 * `RD(s2_4);
+        a3 = `RD(s3_0) + 16 * `RD(s3_1) + 256 * `RD(s3_2) + 4096 * `RD(s3_3) + 65536 * `RD(s3_4);
+
+        // Mash111.step(frac_word)
+        x1 = a1 + frac_word;
+        x2 = a2 + a1;
+        x3 = a3 + a2;
+        k1 = (x1 >= 1048576) ? 1 : 0;
+        k2 = (x2 >= 1048576) ? 1 : 0;
+        k3 = (x3 >= 1048576) ? 1 : 0;
+        y = `RD(sc1d2) + `RD(sc2d1) - `RD(sc2d2) + k3 - 2 * `RD(sc3d1) + `RD(sc3d2);
+        x1 = x1 - 1048576 * k1;
+        x2 = x2 - 1048576 * k2;
+        x3 = x3 - 1048576 * k3;
+
+        // Masters track the next state
+        `MASTER(m1_0, `DIGIT(x1, 0))
+        `MASTER(m1_1, `DIGIT(x1, 1))
+        `MASTER(m1_2, `DIGIT(x1, 2))
+        `MASTER(m1_3, `DIGIT(x1, 3))
+        `MASTER(m1_4, `DIGIT(x1, 4))
+        `MASTER(m2_0, `DIGIT(x2, 0))
+        `MASTER(m2_1, `DIGIT(x2, 1))
+        `MASTER(m2_2, `DIGIT(x2, 2))
+        `MASTER(m2_3, `DIGIT(x2, 3))
+        `MASTER(m2_4, `DIGIT(x2, 4))
+        `MASTER(m3_0, `DIGIT(x3, 0))
+        `MASTER(m3_1, `DIGIT(x3, 1))
+        `MASTER(m3_2, `DIGIT(x3, 2))
+        `MASTER(m3_3, `DIGIT(x3, 3))
+        `MASTER(m3_4, `DIGIT(x3, 4))
+        `MASTER(mc1d1, k1)
+        `MASTER(mc1d2, `RD(sc1d1))
+        `MASTER(mc2d1, k2)
+        `MASTER(mc2d2, `RD(sc2d1))
+        `MASTER(mc3d1, k3)
+        `MASTER(mc3d2, `RD(sc3d1))
+        `MASTER(my, y)
+
+        // Slaves copy the masters
+        `SLAVE(s1_0, m1_0)
+        `SLAVE(s1_1, m1_1)
+        `SLAVE(s1_2, m1_2)
+        `SLAVE(s1_3, m1_3)
+        `SLAVE(s1_4, m1_4)
+        `SLAVE(s2_0, m2_0)
+        `SLAVE(s2_1, m2_1)
+        `SLAVE(s2_2, m2_2)
+        `SLAVE(s2_3, m2_3)
+        `SLAVE(s2_4, m2_4)
+        `SLAVE(s3_0, m3_0)
+        `SLAVE(s3_1, m3_1)
+        `SLAVE(s3_2, m3_2)
+        `SLAVE(s3_3, m3_3)
+        `SLAVE(s3_4, m3_4)
+        `SLAVE(sc1d1, mc1d1)
+        `SLAVE(sc1d2, mc1d2)
+        `SLAVE(sc2d1, mc2d1)
+        `SLAVE(sc2d2, mc2d2)
+        `SLAVE(sc3d1, mc3d1)
+        `SLAVE(sc3d2, mc3d2)
+        `SLAVE(sy, my)
+
+        V(ndiv) <+ vunit * (N_integer + V(sy));
+    end
+endmodule
