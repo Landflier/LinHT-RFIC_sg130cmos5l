@@ -17,9 +17,8 @@ TOP = sg13cmos5l_ip__bondpad_70x70
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 

@@ -23,9 +23,8 @@ TOP = chip_top
 PDK := ihp-sg13cmos5l
 PDKPATH := $(PDK_ROOT)/$(PDK)
 STD_CELL_LIBRARY := sg13cmos5l_stdcell
-SPICE_USERINIT_DIR := $(PDKPATH)/libs.tech/ngspice
 KLAYOUT_PATH := $(HOME)/.klayout:$(PDKPATH)/libs.tech/klayout:$(PDKPATH)/libs.tech/klayout/tech
-export PDK PDKPATH STD_CELL_LIBRARY SPICE_USERINIT_DIR KLAYOUT_PATH
+export PDK PDKPATH STD_CELL_LIBRARY KLAYOUT_PATH
 # --------------------------------------------------------------------------------
 
 
@@ -82,7 +81,6 @@ XSCHEM_TB_DIR   		:= testbenches/xschem
 COCOTB_DIR      		:= testbenches/cocotb
 LAY_DIR         		:= layout
 SCRIPTS_DIR     		:= scripts
-SIM_PLOT_DIR    		:= testbenches/xschem/plot_simulations
 RENDER_IMG_DIR  		:= render/img
 SRC_DIR         		:= rtl
 IP_DIR          		:= ip
@@ -107,7 +105,7 @@ FLOW_FINAL_DIR  		:= flow/final
 
 # Help Target
 help: ## Show this help message
-	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [PEX_MERGED_PINS="<pin> ..."] [EV_PRECISION=<digits>] [WAVEFORM_VIEWER=<gtkwave|surfer>] [TB=<testbenchname>] [SCRIPT=<scriptname>] [VERSION=<version>] [OPEN_ARGS=<options>]'
+	@echo 'Usage: make <target> [CELL=<cellname>] [EXT_MODE=<1|2|3>] [THRESHOLD=<mOhm>] [MINRES=<mOhm>] [MINDELAY=<ps>] [DRC_LEVEL=<precheck|macro|regular>] [PEX_MERGED_PINS="<pin> ..."] [EV_PRECISION=<digits>] [WAVEFORM_VIEWER=<gtkwave|surfer>] [VERSION=<version>] [OPEN_ARGS=<options>]'
 	@echo ''
 	@echo 'Available targets:'
 	@grep -E '^[a-zA-Z0-9_.-]+:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-20s %s\n", $$1, $$2}'
@@ -119,8 +117,6 @@ help: ## Show this help message
 	@echo 'PEX_MERGED_PINS defaults to IOVSS. Lists the supply pins that the flat extraction merges, they are dropped from the generated PEX symbol.'
 	@echo 'EV_PRECISION defaults to 5 significant digits for Xschem ev function.'
 	@echo 'WAVEFORM_VIEWER defaults to gtkwave. Use surfer to launch Surfer instead.'
-	@echo 'TB selects the Xschem testbench for sim-gl-xschem (default: <CELL>_tb_tran).'
-	@echo 'SCRIPT selects the plotting script for sim-view-xschem (default: plot_<CELL>).'
 	@echo 'VERSION defaults to $(VERSION). Used by the release target.'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
 .PHONY: help
@@ -168,13 +164,6 @@ init-submodule: ## Initialize a submodule cell inside an existing macro (usage: 
 
 
 # Simulation Targets
-# Testbench for the Xschem simulation targets (default: <CELL>_tb_tran)
-# Override with: make <target> TB=<testbenchname>
-TB ?= $(CELL)_tb_tran
-# Plotting script for sim-view-xschem (default: plot_<CELL>)
-# Override with: make <target> SCRIPT=<scriptname>
-SCRIPT ?= plot_$(CELL)
-
 sim-rtl-cocotb: ## Run RTL simulation of CELL cell with cocotb (usage: make sim-rtl-cocotb [CELL=<cellname>])
 	cd $(COCOTB_DIR) && python3 $(CELL)_tb.py
 .PHONY: sim-rtl-cocotb
@@ -193,27 +182,9 @@ sim-view-cocotb: ## View CELL cell cocotb simulation waveforms (usage: make sim-
 	fi
 .PHONY: sim-view-cocotb
 
-sim-gl-xschem: ## Run gate-level simulation of CELL cell with Xschem in batch mode (usage: make sim-gl-xschem [CELL=<cellname>] [TB=<testbenchname>])
-	mkdir -p $(XSCHEM_TB_DIR)/simulations
-	mkdir -p $(SIM_PLOT_DIR)/data
-	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
-		xschem set netlist_type spice; \
-		set netlist_dir $(abspath $(XSCHEM_TB_DIR)/simulations); \
-		xschem save; \
-		write_data [save_params] $(abspath $(XSCHEM_TB_DIR)/simulations)/$(TB).save; \
-		xschem netlist \
-	' $(TB).sch
-	cd $(XSCHEM_TB_DIR)/simulations && ngspice -b $(TB).spice
-.PHONY: sim-gl-xschem
-
-sim-view-xschem: ## Plot Xschem simulation results (usage: make sim-view-xschem [SCRIPT=<scriptname>])
-	SHOW_PLOTS=1 python3 $(SIM_PLOT_DIR)/$(SCRIPT).py
-.PHONY: sim-view-xschem
-
-sim-all: ## Simulate the chip (RTL/GL cocotb + GL Xschem)
+sim-all: ## Simulate the chip (RTL and gate-level cocotb)
 	$(MAKE) sim-rtl-cocotb
 	$(MAKE) sim-gl-cocotb
-	$(MAKE) sim-gl-xschem
 .PHONY: sim-all
 # ================================================================================================
 
@@ -606,7 +577,6 @@ clean: ## Delete all generated chip top-level files and folders (LibreLane runs,
 	rm -rf $(RENDER_IMG_DIR)
 	rm -rf $(DRC_RPT_DIR) $(LVS_RPT_DIR) $(REPORT_DIR)
 	rm -rf $(XSCHEM_SCH_DIR)/simulations $(XSCHEM_TB_DIR)/simulations
-	rm -rf $(SIM_PLOT_DIR)/data $(SIM_PLOT_DIR)/figures $(SIM_PLOT_DIR)/__pycache__
 	rm -rf $(COCOTB_DIR)/sim_build
 	rm -rf $(SCRIPTS_DIR)/__pycache__ $(COCOTB_DIR)/__pycache__ $(PACKAGING_DIR)/scripts/__pycache__
 	rm -rf $(PACKAGING_RENDER_DIR)

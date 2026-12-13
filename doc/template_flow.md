@@ -149,12 +149,6 @@ for the template without these changes.
 │  │  ├─ chip_top_tb.py
 │  │  └─ chip_top_tb.surf.ron
 │  └─ 📁 xschem/
-│     ├─ 📁 plot_simulations/
-│     │  ├─ 📁 data/
-│     │  ├─ 📁 figures/
-│     │  ├─ ngspice2python.py
-│     │  └─ plot_chip_top.py
-│     ├─ chip_top_tb_tran.sch
 │     └─ xschemrc
 ├─ 📁 tutorial/
 │  ├─ 📁 fig/
@@ -206,7 +200,7 @@ Xschem reads exactly one `xschemrc` at start-up, and that file decides which sym
 
 All of them run the same four steps, in this order:
 
-1. **Pin the PDK.** If the environment does not set `PDK_ROOT`, the file probes the usual install locations. `PDK` is then set to `ihp-sg13cmos5l` unconditionally, and not merely defaulted. This project targets SG13CMOS5L only. An inherited `PDK` that names a different *installed* PDK would otherwise be accepted with no message. A shared `$DESIGNS/.designinit` can easily supply such a value when several checkouts are side by side. The Makefiles pin and export the same set (`PDK`, `PDKPATH`, `STD_CELL_LIBRARY`, `SPICE_USERINIT_DIR`, `KLAYOUT_PATH`) for the non-Xschem tools. `make PDK=<other>` on the command line still overrides them.
+1. **Pin the PDK.** If the environment does not set `PDK_ROOT`, the file probes the usual install locations. `PDK` is then set to `ihp-sg13cmos5l` unconditionally, and not merely defaulted. This project targets SG13CMOS5L only. An inherited `PDK` that names a different *installed* PDK would otherwise be accepted with no message. A shared `$DESIGNS/.designinit` can easily supply such a value when several checkouts are side by side. The Makefiles pin and export the same set (`PDK`, `PDKPATH`, `STD_CELL_LIBRARY`, `KLAYOUT_PATH`) for the non-Xschem tools. `make PDK=<other>` on the command line still overrides them.
 2. **Source the PDK `xschemrc`.** `$PDK_ROOT/$PDK/libs.tech/xschem/xschemrc` brings in the IHP device symbols, the ngspice model paths and the IHP menu. It is guarded by `[info exists PDK]` so it is read once even when several project files are chained.
 3. **Add the project library paths.** `append_xschem_library_path_unique` appends a folder to `XSCHEM_LIBRARY_PATH` only if it is not already there. The same folder therefore never appears twice, no matter how the files are chained. [`testbenches/xschem/xschemrc`](../testbenches/xschem/xschemrc) adds none of its own. It gets its paths from the file it sources.
 4. **Pin the netlist directory.** `pin_netlist_dir` decides where `xschem netlist` and the simulators write.
@@ -369,37 +363,7 @@ To run the gate-level (GL) simulation with cocotb, use:
 make sim-gl-cocotb
 ```
 
-To run the gate-level simulation with Xschem, use:
-
-```sh
-make sim-gl-xschem
-make sim-gl-xschem TB=<testbenchname>
-```
-
-The testbench is selected with the `TB` variable, given without the `.sch` extension (default: `<CELL>_tb_tran`). All testbench schematics are located in `testbenches/xschem/`, and the generated netlists are written to `testbenches/xschem/simulations/`.
-
-Every testbench includes a FET `.save` file through its `SAVE` code block (for example `.include chip_top_tb_tran.save`). That file lists the operating-point parameters of every transistor (`ids`, `gm`, `gds`, `vth` and so on). The `annotate_fet_params` symbols and the `Annotate OP` launcher read those parameters back from the raw file. The include uses the bare file name, so it resolves inside `testbenches/xschem/simulations/`, where ngspice runs. Both `sim-gl-xschem` and the schematic's `Simulate` launcher write the file on every run. It therefore always matches the devices currently in the schematic, and a fresh clone needs no manual export. Xschem's **IHP > Create FET .save file** menu entry writes the same file by hand.
-
-The simulation runs in **batch mode**. The target netlists the testbench with `xschem netlist`, then calls `ngspice -b` directly. It does not use `xschem simulate`. `xschem simulate` would start an interactive ngspice in a terminal detached from `make`. The target would return immediately, nothing would check the result, and the process would leak, together with its X server. A direct call to the simulator makes `make` wait until the run finishes, and lets it see the exit status.
-
-Because the run is headless, the `plot` commands in a testbench's `.control` block are a no-op and no plot windows appear. Every testbench instead exports its results with `wrdata` to `testbenches/xschem/plot_simulations/data/`, from where they are plotted with `sim-view-xschem`.
-
-> [!NOTE]
-> `sim-gl-xschem` is part of `sim-all`, but it may take a long time depending on the hardware used.
-
-To plot the Xschem simulation results, use `sim-view-xschem`. It runs a plotting script from `testbenches/xschem/plot_simulations/` (`SIM_PLOT_DIR`). The `SCRIPT` variable selects the script, given without the `.py` extension (default: `plot_<CELL>`). The script reproduces the plots of the testbench's `.control` block with matplotlib, from the exported data in `plot_simulations/data/`:
-
-```sh
-make sim-view-xschem                      # run the default plotting script (plot_chip_top)
-make sim-view-xschem SCRIPT=<scriptname>  # run another plotting script
-```
-
-The target runs `SHOW_PLOTS=1 python3 testbenches/xschem/plot_simulations/$(SCRIPT).py`. Every script writes its figures to `testbenches/xschem/plot_simulations/figures/`. Run through `sim-view-xschem`, the script additionally opens the plot windows when a display is available (e.g. the container's X/VNC session). Headless, only the figures are written.
-
-> [!NOTE]
-> `sim-view-xschem` is intentionally **not** called by `sim-all`.
-> It opens the generated Python figures, which blocks the shell until the window is closed.
-> It is designed for interactive use and must be called manually after the simulation has completed.
+The chip top level has no Xschem testbench. The repository simulates with VACASK only, and the gate level of the chip is checked with cocotb. The upstream template's `chip_top_tb_tran` ran the chip PEX netlist with the counter as an XSPICE model in ngspice. It was removed together with `sim-gl-xschem` and `sim-view-xschem` (#23). The macros keep their own VACASK testbenches (`make -C macros/<macro> sim-xschem`).
 
 The cocotb simulations generate a waveform file under `testbenches/cocotb/sim_build/chip_top.fst`.
 You can view it with a waveform viewer such as [GTKWave](https://gtkwave.github.io/gtkwave/)) or [Surfer](https://surfer-project.org/)).
@@ -413,7 +377,7 @@ make sim-view-cocotb WAVEFORM_VIEWER=surfer                   # use Surfer inste
 Each cocotb simulation folder contains a pre-configured waveform layout file (`<CELL>_tb.gtkw` for GTKWave, `<CELL>_tb.surf.ron` for Surfer).
 The view target loads it automatically together with the current `.fst`, so signal formatting is preserved across runs.
 
-To run all non-interactive simulation targets in sequence (RTL cocotb, GL cocotb and GL Xschem), use:
+To run all non-interactive simulation targets in sequence (RTL cocotb, GL cocotb), use:
 
 ```sh
 make sim-all
@@ -423,10 +387,6 @@ make sim-all
 > `sim-view-cocotb` is intentionally **not** called by `sim-all`.
 > It opens a waveform viewer GUI (GTKWave or Surfer), which blocks the shell until the window is closed.
 > It is designed for interactive use and must be called manually after the simulation has completed.
-
-> [!NOTE]
-> `sim-view-xschem` is intentionally **not** called by `sim-all` either. Run it manually with
-> `make sim-view-xschem SCRIPT=plot_chip_top` after the simulation has completed.
 
 
 ### LibreLane Flow
@@ -1021,7 +981,7 @@ The following tools and flows are checked:
 - `netlist/` (schematic, layout, PEX, PnL, NL and SPICE netlists)
 - `render/img/` (the chip renders)
 - `verification/drc/`, `verification/lvs/` and `verification/reports/`
-- `schematic/xschem/simulations/`, `testbenches/xschem/simulations/` and the `plot_simulations/` outputs (`data/`, `figures/`, `__pycache__/`)
+- `schematic/xschem/simulations/` and `testbenches/xschem/simulations/`
 - `testbenches/cocotb/sim_build/` and the `__pycache__` folders under `scripts/`, `packaging/scripts/` and `testbenches/cocotb/`
 - the bondplan outputs in `packaging/` (`render/`, `result.md`, and in `layout/` the generated `chip_top_bondplan.gds`, `chip_top_logo_TM1.gds.gz` and the extracted package footprint `OP_QFN32_A4_FIT.gds`)
 
@@ -1042,9 +1002,6 @@ make all
 > [!WARNING]
 > Most of these outputs are committed in this repository, so `make clean` leaves a large deletion set in `git status`. Run `git restore .` to get the tracked ones back if you did not mean to remove them. The LibreLane run directories under `flow/librelane/runs/` are **not** tracked and cannot be restored that way.
 
-> [!NOTE]
-> The chip top-level testbench includes the counter XSPICE model `macros/counter/netlist/xspice/counter_top.xspice`, which `clean-all` removes. Run `make build-counter` (or the full `make all`) once before `make sim-gl-xschem`, otherwise the include fails.
-
 
 ## Start a New Chip from This Template
 
@@ -1052,7 +1009,7 @@ This repository is itself the template for a new chip. Fork it or copy it, then 
 
 1. Run `make clean-all` so that no output of the example chip is left behind.
 2. Set `TOP` in the `Makefile` and `DESIGN` in [`scripts/add_logo_fill.sh`](../scripts/add_logo_fill.sh).
-3. Rename the RTL in [`rtl/`](../rtl/), the Xschem schematic, symbols and testbenches in [`schematic/xschem/`](../schematic/xschem/) and [`testbenches/`](../testbenches/), and the plotting script in `testbenches/xschem/plot_simulations/`.
+3. Rename the RTL in [`rtl/`](../rtl/), the Xschem schematic and symbols in [`schematic/xschem/`](../schematic/xschem/), and the cocotb testbench in [`testbenches/cocotb/`](../testbenches/cocotb/).
 4. Update [`flow/librelane/config.yaml`](../flow/librelane/config.yaml): `DESIGN_NAME`, `VERILOG_FILES`, `CLOCK_PORT`, `DIE_AREA`, the `MACROS` entries with their instance placements, and the IO pad ring. Rename `flow/librelane/chip_top.sdc` and update the three `*_SDC_FILE` keys that point at it.
 5. Update [`packaging/config.yaml`](../packaging/config.yaml): `DESIGN_NAME` and the `PINOUT` map. The `{design}` placeholder expands to `DESIGN_NAME`, so the bondplan output names follow automatically.
 6. Replace or remove the example macros under [`macros/`](../macros/) and the logos under [`ip/`](../ip/), and adjust `build-macros`, `build-logos` and `clean-all` in the `Makefile` to match.
