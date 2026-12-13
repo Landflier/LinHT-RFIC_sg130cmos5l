@@ -43,7 +43,7 @@ Run every command through the `osic-container` skill, from `macros/<macro>/`. In
 
    Each writes three files to `netlist/pex/`: `<cell>_<engine>_pex_<N>.spice`, and its VACASK conversion `<cell>_<engine>_pex_<N>.inc` plus `.options.inc`. The subcircuit is `<cell>_pex`, pins in the order of `schematic/xschem/<cell>_pex.sym`, which the target regenerates from `<cell>.sym`. Done when the target exits 0 and the three files exist.
 
-4. **Post-layout simulation (VACASK).** In the testbench, place `<cell>_pex.sym` instead of `<cell>.sym`, and add to the model block:
+4. **Post-layout simulation (VACASK).** In the testbench, place `<cell>_pex.sym` instead of `<cell>.sym` (worked examples: `macros/inverter/testbenches/xschem/*_pex.sch`), and add to the model block:
 
    ```
    include "cornerRES.lib" section=res_typ          // extracted ptap1 substrate taps live here
@@ -66,4 +66,4 @@ Run every command through the `osic-container` skill, from `macros/<macro>/`. In
 
 - 2026-12-02: `python3 -m vacask.ng2vc` converts a Magic PEX netlist but leaves dotted node names (`vss.t22`) unquoted; VACASK stops with `Syntax error, unexpected string`. Use `scripts/pex_to_vacask.py`. (Found writing this skill.)
 - 2026-12-02: an extracted netlist without `include "cornerRES.lib"` fails with `Master 'ptap1' not found`. (Found writing this skill.)
-- 2026-12-02: on 2026.11 `sak-drc.sh -m -f "*"` stops with `The -f pattern <*> matches the top cell`, and `kpex` needs the `extract` subcommand, dashed options (`--magic-mode`, `--out-dir`, `--out-netlist`), `--pdk ihp-sg13cmos5l` and an explicit `--magicrc` (its default is the SG13G2 one). The root, `pll_top` and analog-template Makefiles are fixed; the upstream example macros `inverter` and `counter` still carry the old lines. (Found moving to 2026.11.)
+- 2026-12-02: on 2026.11 `sak-drc.sh -m -f "*"` stops with `The -f pattern <*> matches the top cell`, and `kpex` needs the `extract` subcommand, dashed options (`--magic-mode`, `--out-dir`, `--out-netlist`), `--pdk ihp-sg13cmos5l` and an explicit `--magicrc` (its default is the SG13G2 one). The root, `pll_top`, analog-template, `inverter` and `counter` Makefiles are fixed. (Found moving to 2026.11.)

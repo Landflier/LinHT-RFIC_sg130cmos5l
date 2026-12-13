@@ -5,7 +5,7 @@ description: Take a digital macro from `make init-macro TYPE=digital` through RT
 
 # Digital macro flow: init to `final/`
 
-This skill is the **sequence**. Each step names its exit criterion; run every command through `osic-container`, from the macro directory unless stated. `<macro>` is the directory under `macros/`, `<cell>` the core module, `<top>` the wrapper LibreLane hardens (naming as in `analog-macro-flow` step 1). The template is `macros/_templates/digital/`. `macros/counter` is the upstream example: its RTL and testbenches are worked examples, its LibreLane config and XSPICE targets are stale (see Gotchas).
+This skill is the **sequence**. Each step names its exit criterion; run every command through `osic-container`, from the macro directory unless stated. `<macro>` is the directory under `macros/`, `<cell>` the core module, `<top>` the wrapper LibreLane hardens (naming as in `analog-macro-flow` step 1). The template is `macros/_templates/digital/`. `macros/counter` is the worked example on 2026.11: RTL, testbenches, LibreLane config, and a VACASK gate-level Xschem testbench on the hardened netlist (`make sim-gl-xschem`: `generate-vacask`, then `sim-xschem`).
 
 ## Steps
 
@@ -85,8 +85,8 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
   - `make build-scratch_t16b` (root) 0, 168 s; `magic-pex` wrote `netlist/pex/scratch_t16b_top_magic_pex_3.spice`, both cocotb summaries `FAIL=0`
   - `sim-xschem TB=scratch_t16b_tb_mash` (step 7 block, 64 clocks at 32 MHz) 0, 0.5 s; `ndiv` matched `67 + Mash111.step(0x9E3B7)` on 62 of 62 cycles
 - MASH model on 2026.11 (#16): `osdi` 0, 0.6 s; `compare` 0, 11.3 s, `PASS: 6 cases x 4200 cycles`.
-- `macros/counter` on 2026.11 (#16): `lint-verilog-all` 0, 0.5 s; `sim-rtl-verilog` 0, 0.06 s; `sim-rtl-cocotb` 0, 1.8 s (`TESTS=4 PASS=4 FAIL=0`); `librelane` 2, 1.1 s (stale `.lib` paths, see Gotchas). It has no committed `final/`, so its gate level was not run.
-- `sim-xschem` in the digital template is the same VACASK target as in the analog template (`xschem-sim`). The hardened `netlist/spice/<top>.spice` and the `magic-pex` output are SPICE; VACASK reads them only after `scripts/pex_to_vacask.py` (`layout-verify`).
+- `macros/counter` on 2026.11 (#20), the root `regression` steps: `librelane-magicdrc` 0, 147 s; `copy-final`, `copy-netlist` 0; `sim-gl-cocotb` 0, 1.9 s (`TESTS=4 PASS=4 FAIL=0`); `sim-gl-xschem` 0, 200 s (2 µs transient; the count runs 0 to 3, holds through the enable pause, then 3 to 48).
+- `sim-xschem` in the digital template is the same VACASK target as in the analog template (`xschem-sim`). The hardened `netlist/spice/<top>.spice` and the `magic-pex` output are SPICE; VACASK reads them only after `scripts/pex_to_vacask.py` (`layout-verify`). For the hardened netlist, first drop LibreLane's empty black-box cell stubs (and the decap/fill instances) with `scripts/spice_strip_blackboxes.py`, then include the PDK's `libs.ref/sg13cmos5l_stdcell/vacask/sg13cmos5l_stdcell.inc` by full path: `macros/counter` `generate-vacask` does all of it.
 
 ## Gotchas
 
@@ -95,7 +95,7 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
 - 2026-12-13: `make sim-rtl-cocotb` and `make sim-gl-cocotb` exit 0 when a test fails: the template runner never checks the results (seen: `TESTS=1 PASS=0 FAIL=1`, exit 0), and `sim-all` inherits it. Read the `FAIL=` count in the summary. (#16)
 - 2026-12-13: `make init-submodule TYPE=digital` copies the core-cell RTL (`reset_i`) but the top-level testbenches (`reset_n_i`), so the new `sim-rtl-verilog CELL=<sub>` fails to elaborate and `sim-rtl-cocotb CELL=<sub>` fails its test until the ports agree. (#16)
 - 2026-12-13: LibreLane 3.1 on 2026.11 rejects a comment line before the first `#N`/`#S`/`#E`/`#W` in `pin_order.cfg` (`identifier/regex '#' requires a direction to be set first`, step `Odb.CustomIOPlacement`). The template's `TODO` line moved into `config.yaml`. (#16)
-- 2026-12-13: the 2026.11 PDK ships the standard-cell Liberty files as `.lib.gz`; a config listing `….lib` stops LibreLane at load (`Path provided for variable 'CELL_LIBS…' is invalid`). The template now lists `.lib.gz` under `CELL_LIBS`; `macros/counter` and the chip-level `flow/librelane/config.yaml` still list `.lib` (`counter` also uses one in `generate-xspice`). (#16)
+- 2026-12-13: the 2026.11 PDK ships the standard-cell Liberty files as `.lib.gz`; a config listing `….lib` stops LibreLane at load (`Path provided for variable 'CELL_LIBS…' is invalid`). The template and `macros/counter` (#20) now list `.lib.gz` under `CELL_LIBS`; the chip-level `flow/librelane/config.yaml` still lists `.lib`. (#16)
 - 2026-12-13: `openvaf-r` keeps no Verilog-A state between evaluations: module variables restart at 0 on every Newton iteration, an `@(initial_step)` body runs on every evaluation, and `@(cross)`, `@(timer)` and `transition()` do not compile. A hard `if` on `V(clk)` driving `V(out) <+` aborts the transient (`Timestep too small`). Keep clocked state in internal nodes (master-slave latches with `ddt`, `tanh` clock gates, see `models/verilog-a/mash111/mash111.va`). (Found building the MASH model, #15.)
 - 2026-12-13: a Verilog-A parameter is settable on a VACASK instance line only with `type = "instance"` in its attribute (else `Parameter 'x' not found`; it is a model parameter), and VACASK sees the name in lower case (`n_integer=`, not `N_integer=`). (Found building the MASH model, #15.)
 - 2026-12-13: `openvaf-r` has no `genvar`, and node bus bit-selects need constant indices; unroll repeated node code with `` `define `` macros. (Found building the MASH model, #15.)

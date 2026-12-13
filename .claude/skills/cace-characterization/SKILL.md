@@ -68,12 +68,14 @@ Each iteration is one CACE run whose VACASK seed is the iteration number. Mismat
 
 - **Plugin:** `scripts/cace/cace_vacask.py`. It netlists the testbench and the DUT with `--spectre`, runs `vacask` with the svaricap patch config (see `xschem-sim`), checks that patch against the PDK, and writes the `.data` row from `measure()`. Without `measure:` it writes the raw vectors in `variables` as columns, one row per point. Everything after the simulation is CACE's own ngspice code path.
 - **Scope:** `netlist_source: schematic` only. PEX netlists are SPICE and VACASK cannot read them yet.
-- **Run times** in the 2026.11 container: `pll_top` `pfd_top.yaml`, 27 PVT runs + 20 MC runs of an 8-period transient, ≈ 27 s with parallel jobs.
+- **Run times** in the 2026.11 container: `pll_top` `pfd_top.yaml`, 27 PVT runs + 20 MC runs of an 8-period transient, ≈ 27 s with parallel jobs. `inverter` `inverter.yaml` (AC, `templates/inverter_tb_ac.sch`, `scripts/measure_ac.py`): `-p ac_params` (5 corners) ≈ 6 s, `make sim-cace` (200 mismatch + 200 process MC + 5 corners) ≈ 110 s.
 - `_runs/` and `netlist/` are gitignored.
 
 ## Gotchas
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
+
+- 2026-12-13: with corner `tt_stat`, including both `cornerMOSlv.lib` and `cornerMOShv.lib` stops VACASK with `Parameter first defined here` (`num_sigmas`, `sg13g2_moslv_stat.lib`): both `*_stat` sections define it. Include only the library of the devices the DUT uses (`macros/inverter` template: LV only). (#20)
 
 - 2026-12-02: analysis names must be unique across all `mc` loops of a control block (`Analysis 'op1' redefinition`). (Found building the plugin.)
 - 2026-12-02: the datasheet `name:` must be the schematic cell; the plugin netlists `<name>.sch`. The old `pll_top` skeleton `pfd.yaml` named a non-existent cell `pfd` and is now `pfd_top.yaml`. (Found building the plugin.)
