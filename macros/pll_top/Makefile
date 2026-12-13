@@ -141,6 +141,7 @@ _SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
 	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
 
 sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+	@test -f $(XSCHEM_TB_DIR)/$(TB).sch || { echo "ERROR: no testbench $(XSCHEM_TB_DIR)/$(TB).sch. Pass TB=<name> of a .sch in $(XSCHEM_TB_DIR)/, or start one from macros/_templates/template_tb.sch." >&2; exit 1; }
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \

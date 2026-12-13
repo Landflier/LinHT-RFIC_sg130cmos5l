@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Vasil Yordanov
+// SPDX-License-Identifier: Apache-2.0 WITH SHL-2.1
+//
 // MASH 1-1-1 delta-sigma modulator, behavioral model for VACASK (OpenVAF-reloaded, OSDI 0.4).
 //
 // Arithmetic and reset follow python_model/mash111/mash111.py (Mash111, width 20) and
@@ -17,8 +20,8 @@
 // every evaluation, and does not keep module variables between evaluations. The state
 // therefore lives in internal nodes, as master-slave flip-flops built from two latches. A
 // latch node n obeys
-//   I(n) <+ ddt(cl*V(n)) + gt*gate*(V(n) - target) + gk*(V(n) - round(V(n)))
-// It tracks its target while its gate is open and holds while it is closed, and a weak
+//   I(n) <+ ddt(cl*V(n)) + gt*w*(V(n) - target) + gk*(V(n) - round(V(n)))
+// where the gate weight w runs from 0 (closed) to 1 (open). It tracks its target while its gate is open and holds while it is closed, and a weak
 // keeper pulls it to the nearest integer. The master is open while clk < vth - vsw and
 // tracks the next state, computed from the rounded slave values. The slave is open while
 // clk > vth + vsw and copies the master. Each accumulator is stored as five hex digits (one
@@ -32,10 +35,12 @@
 `include "disciplines.vams"
 
 `define RD(n) floor(V(n) + 0.5)
+// Accumulator modulus, 2^20 (width 20)
+`define ACC_MOD 1048576
 // Master and slave latch of one flip-flop; rz = 1 in reset forces both to zero.
-`define MASTER(n, tgt) I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * gm * (V(n) - (tgt)) + rz * V(n)) + gk * (V(n) - `RD(n));
-`define SLAVE(n, m)    I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * gs * (V(n) - V(m)) + rz * V(n)) + gk * (V(n) - `RD(n));
-// Hex digit i (0 = least significant) of a non-negative integer-valued real x < 2^20
+`define MASTER(n, tgt) I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * w_master * (V(n) - (tgt)) + rz * V(n)) + gk * (V(n) - `RD(n));
+`define SLAVE(n, m)    I(n) <+ ddt(cl * V(n)) + gt * ((1 - rz) * w_slave * (V(n) - V(m)) + rz * V(n)) + gk * (V(n) - `RD(n));
+// Hex digit i (0 = least significant) of a non-negative integer-valued real x < `ACC_MOD
 `define DIGIT(x, i) (floor((x) / pow(16, i)) - 16 * floor((x) / pow(16, (i) + 1)))
 
 module mash111(clk, rst_n, ndiv);
@@ -51,7 +56,7 @@ module mash111(clk, rst_n, ndiv);
     electrical my, sy;
 
     (*desc = "Fractional word, unsigned Q0.20", type = "instance"*)
-        parameter integer frac_word = 0 from [0:1048575];
+        parameter integer frac_word = 0 from [0:`ACC_MOD - 1];
     (*desc = "Integer division value", type = "instance"*)
         parameter integer N_integer = 0;
     (*desc = "Clock and reset threshold", type = "instance", units = "V"*)
@@ -63,16 +68,17 @@ module mash111(clk, rst_n, ndiv);
     (*desc = "Latch tracking time constant", type = "instance", units = "s"*)
         parameter real tlatch = 20e-12 from (0:inf);
 
-    real cl, gt, gk, gm, gs, rz;
+    real cl, gt, gk, w_master, w_slave, rz;
     real a1, a2, a3, x1, x2, x3, k1, k2, k3, y;
 
     analog begin
         cl = 1e-12;
         gt = cl / tlatch;
         gk = 1e-3 * gt;
-        // Gates: master open with clock low, slave open with clock high, dead band between
-        gm = 0.5 * (1 - tanh((V(clk) - (vth - vsw)) / (0.1 * vsw)));
-        gs = 0.5 * (1 + tanh((V(clk) - (vth + vsw)) / (0.1 * vsw)));
+        // Gate weights (0 closed .. 1 open): master open with clock low, slave open with
+        // clock high, dead band between
+        w_master = 0.5 * (1 - tanh((V(clk) - (vth - vsw)) / (0.1 * vsw)));
+        w_slave = 0.5 * (1 + tanh((V(clk) - (vth + vsw)) / (0.1 * vsw)));
         rz = 0.5 * (1 - tanh((V(rst_n) - vth) / (0.1 * vsw)));
 
         // Present state from the slaves
@@ -84,13 +90,13 @@ module mash111(clk, rst_n, ndiv);
         x1 = a1 + frac_word;
         x2 = a2 + a1;
         x3 = a3 + a2;
-        k1 = (x1 >= 1048576) ? 1 : 0;
-        k2 = (x2 >= 1048576) ? 1 : 0;
-        k3 = (x3 >= 1048576) ? 1 : 0;
+        k1 = (x1 >= `ACC_MOD) ? 1 : 0;
+        k2 = (x2 >= `ACC_MOD) ? 1 : 0;
+        k3 = (x3 >= `ACC_MOD) ? 1 : 0;
         y = `RD(sc1d2) + `RD(sc2d1) - `RD(sc2d2) + k3 - 2 * `RD(sc3d1) + `RD(sc3d2);
-        x1 = x1 - 1048576 * k1;
-        x2 = x2 - 1048576 * k2;
-        x3 = x3 - 1048576 * k3;
+        x1 = x1 - `ACC_MOD * k1;
+        x2 = x2 - `ACC_MOD * k2;
+        x3 = x3 - `ACC_MOD * k3;
 
         // Masters track the next state
         `MASTER(m1_0, `DIGIT(x1, 0))

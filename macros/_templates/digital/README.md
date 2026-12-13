@@ -11,10 +11,13 @@ top-level wrapper hardened by LibreLane. The template RTL contains a
 placeholder heartbeat register so the lint/sim/hardening flow is runnable
 before the real design lands.
 
-For a fully worked digital macro (RTL, cocotb + Verilog testbenches, FPGA
-target, LibreLane hardening), see [`macros/counter/`](../counter/). Its
-XSPICE/ngspice gate-level path is an upstream leftover: this template
-simulates with VACASK only and checks gate level with cocotb.
+[`macros/counter/`](../counter/) is the upstream digital example. Its RTL,
+cocotb and Verilog testbenches are worked examples. Its LibreLane config is
+not: `make librelane` there fails on IIC-OSIC-TOOLS 2026.11 (it lists `.lib`
+Liberty files, the PDK ships `.lib.gz`), and its XSPICE/ngspice gate-level
+path is an upstream leftover. This template's `flow/librelane/config.yaml`
+runs on 2026.11; the template simulates with VACASK only and checks gate
+level with cocotb.
 
 
 ## Directory Structure
@@ -76,7 +79,8 @@ simulates with VACASK only and checks gate level with cocotb.
    ```
 
    For a transistor-level check, build an Xschem testbench from PDK
-   standard-cell symbols under `testbenches/xschem/` and simulate it with
+   standard-cell symbols under `testbenches/xschem/` (`make init-macro`
+   puts the starter `__CELL___tb_op.sch` there, the default `TB`) and simulate it with
    VACASK (the hardened `netlist/spice/` netlist is SPICE, not Spectre, so
    it does not load in VACASK as is):
 

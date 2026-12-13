@@ -5,8 +5,8 @@
 # macro (see doc/design_plan.md §12.6): the macro is "done" when
 # all parameters are green at PVT + Monte Carlo.
 #
-# See macros/inverter/verification/cace/inverter.yaml for a
-# complete, worked example.
+# See macros/pll_top/verification/cace/pfd_top.yaml for a
+# worked VACASK example.
 #--------------------------------------------------------------
 
 name:           __CELL__
@@ -67,7 +67,7 @@ default_conditions:
 
 parameters: {}
   # TODO(__NAME__): add characterization parameters. Skeleton of one
-  # PVT parameter set (see the inverter yaml for MC/mismatch sets):
+  # PVT parameter set (Monte Carlo sets: cace-characterization skill):
   #
   # <analysis>_params:
   #   spec:

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 Vasil Yordanov
+# SPDX-License-Identifier: Apache-2.0
 """Compare the Verilog-A MASH 1-1-1 model in VACASK with the Python golden model.
 
 One VACASK transient clocks one model instance per test case for CYCLES rising
@@ -19,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from vacask.rawfile import rawread
@@ -29,15 +32,29 @@ sys.path.insert(0, str(REPO / "python_model" / "mash111"))
 from mash111 import Mash111  # noqa: E402
 
 WIDTH = 20
-# (instance name, frac_word, N_integer, reset protocol applied)
+
+
+class Case(NamedTuple):
+    name: str          # VACASK instance name, x_<node>
+    frac_word: int
+    n_integer: int
+    reset: bool        # True: rst_n follows the reset protocol; False: tied high
+
+    @property
+    def node(self):
+        """Output node of the instance."""
+        return self.name[2:]
+
+
 CASES = [
-    ("x_zero", 0, 64, True),
-    ("x_one", 1, 67, True),
-    ("x_half", 1 << 19, 100, True),
-    ("x_irr", 0x9E3B7, 67, True),       # odd, irregular: all three carries toggle
-    ("x_max", (1 << WIDTH) - 1, 123, True),
-    ("x_norst", 0x9E3B7, 90, False),    # rst_n tied high from t = 0
+    Case("x_zero", 0, 64, True),
+    Case("x_one", 1, 67, True),
+    Case("x_half", 1 << 19, 100, True),
+    Case("x_irr", 0x9E3B7, 67, True),       # odd, irregular: all three carries toggle
+    Case("x_max", (1 << WIDTH) - 1, 123, True),
+    Case("x_norst", 0x9E3B7, 90, False),    # rst_n tied high from t = 0
 ]
+CYCLES = 4200        # default number of rising clock edges per case
 MIN_STEPS = 4096     # shortest reset-free run of consecutive Mash111.step() calls
 FREF = 32e6          # clock frequency [Hz]
 T = 1 / FREF
@@ -107,10 +124,11 @@ def netlist(osdi, cycles):
     pwl_s = ", ".join(f"{v:.12g}" for v in pwl)
     stop = sample_time(cycles - 1) + 0.02 * T
     inst = "\n".join(
-        f"{name} (clk {'rstn' if rst else 'rsthi'} {name[2:]}) mash frac_word={fw} n_integer={n}"
-        for name, fw, n, rst in CASES
+        f"{c.name} (clk {'rstn' if c.reset else 'rsthi'} {c.node}) mash "
+        f"frac_word={c.frac_word} n_integer={c.n_integer}"
+        for c in CASES
     )
-    saves = " ".join(["v(clk)", "v(rstn)"] + [f"v({c[0][2:]})" for c in CASES])
+    saves = " ".join(["v(clk)", "v(rstn)"] + [f"v({c.node})" for c in CASES])
     return f"""MASH 1-1-1 Verilog-A model vs Python golden model
 
 ground 0
@@ -135,7 +153,7 @@ endc
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--osdi", default=str(HERE / "mash111.osdi"))
-    ap.add_argument("--cycles", type=int, default=4200)
+    ap.add_argument("--cycles", type=int, default=CYCLES)
     ap.add_argument("--keep", action="store_true", help="keep the run directory")
     args = ap.parse_args()
     if longest_run(args.cycles, True) < MIN_STEPS:
@@ -159,24 +177,20 @@ def main():
         sys.exit(f"FAIL: transient stopped at {t[-1]:.4g} s, before the last sample")
 
     fails = 0
-    for name, fw, n, rst in CASES:
-        node = name[2:]
-        v = np.interp(ts, t, np.asarray(r[node]))
+    for c in CASES:
+        v = np.interp(ts, t, np.asarray(r[c.node]))
         got = np.rint(v).astype(int)
-        exp = np.array(golden(fw, n, args.cycles, rst))
-        run_len = longest_run(args.cycles, rst)
+        exp = np.array(golden(c.frac_word, c.n_integer, args.cycles, c.reset))
+        run_len = longest_run(args.cycles, c.reset)
         off_grid = int(np.sum(np.abs(v - got) > TOL))
         bad = np.nonzero(got != exp)[0]
-        if fw != 0 and len(set(exp.tolist())) < 3:
-            print(f"FAIL {name}: golden sequence has no teeth: {sorted(set(exp.tolist()))}")
-            fails += 1
-        if len(got) != args.cycles:
-            print(f"FAIL {name}: {len(got)} samples, expected {args.cycles}")
+        if c.frac_word != 0 and len(set(exp.tolist())) < 3:
+            print(f"FAIL {c.name}: golden sequence has no teeth: {sorted(set(exp.tolist()))}")
             fails += 1
         status = "PASS" if (len(bad) == 0 and off_grid == 0) else "FAIL"
         fails += status == "FAIL"
         vals = sorted(set(exp.tolist()))
-        print(f"{status} {name}: frac_word={fw:#07x} N_integer={n} cycles={len(got)} "
+        print(f"{status} {c.name}: frac_word={c.frac_word:#07x} N_integer={c.n_integer} cycles={len(got)} "
               f"reset-free run={run_len} mismatches={len(bad)} off-grid={off_grid} values={vals}")
         if len(bad):
             k = bad[0]

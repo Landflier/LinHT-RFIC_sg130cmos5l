@@ -73,6 +73,7 @@ against the assigned Chipalooza slot.
 │  ├─ counter/         Digital example from the template.
 │  └─ _templates/      Skeletons that init-macro and init-submodule copy.
 ├─ models/vacask/      Generated VACASK patch for the PDK's svaricap model.
+├─ models/verilog-a/   Verilog-A behavioral models for VACASK (MASH 1-1-1).
 ├─ scripts/            Repository-wide scripts: macro setup, sizing, gnuplot.
 ├─ flow/               LibreLane configuration for the chip top level.
 ├─ ip/                 Bondpads and logos from the template.

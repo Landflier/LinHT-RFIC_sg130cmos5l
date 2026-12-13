@@ -8,9 +8,9 @@
 A digital macro has no schematic, so its symbol cannot be generated with
 Xschem's own "make symbol from schematic" (key `a`). It is written by hand
 instead, and it is the reference the rest of the gate-level flow bends to:
-`sak-pin-reorder.py` reorders the ports of the XSPICE model and of the
-extracted PEX netlists to the symbol's pin order, matching them by the
-`sim_pinname` property of each pin.
+`sak-pin-reorder.py` reorders the ports of the extracted PEX netlists to
+the symbol's pin order, matching them by the `sim_pinname` property of each
+pin.
 
 That makes the symbol a source file, not a build product. This script
 therefore has two modes, and neither of them rewrites a symbol in a build:

@@ -45,12 +45,17 @@ include \\"cornerDIO.lib\\" section=dio_tt
 "}
 C {devices/launcher.sym} 1490 -215 0 0 {name=h3
 descr="OP annotate"
-tclcommand="xschem annotate_op"
+tclcommand="
+# VACASK names each raw file after its analysis: 'analysis op1 op' writes op1.raw
+xschem annotate_op $netlist_dir/op1.raw
+"
 }
 C {devices/launcher.sym} 1490 -165 0 0 {name=h4
 descr="Load waves"
 tclcommand="
-xschem raw_read $netlist_dir/[file rootname [file tail [xschem get current_name]]].raw dc
+# VACASK names each raw file after its analysis: 'analysis op1 op' writes op1.raw.
+# Point this at the analysis to plot, e.g. tran1.raw tran.
+xschem raw_read $netlist_dir/op1.raw op
 xschem setprop rect 2 0 fullxzoom
 "
 }
@@ -93,6 +98,7 @@ vvdd (VDD 0) vsrc dc=vdd
 vvss (VSS 0) vsrc dc=0
 
 control
+  // Supply voltage [V] of VDD: set it per macro to the DUT's supply.
   var vdd=1.2
   options temp=27
   save default

@@ -8,7 +8,7 @@ The content is the upstream content, rewritten in Simplified Technical English. 
 documents the changes that this repository makes to the template:
 
 - `make init-macro` and `make init-submodule`, which the template does not have.
-- The `SIM` variable of `make sim-xschem`, which selects ngspice or VACASK.
+- VACASK as the only simulator of `make sim-xschem` (the template runs ngspice).
 - The PDK pin, which sets `ihp-sg13cmos5l` in every Makefile and every `xschemrc`.
 
 Read the upstream README or the
