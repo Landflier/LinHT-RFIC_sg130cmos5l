@@ -64,6 +64,9 @@ DATE="$(LC_ALL=C date +'%B %-d, %Y')"
 
 cp -r "$TPL_ROOT/$TYPE" "$DST"
 
+# Starter VACASK testbench at the Makefile's default TB name (sim-xschem TB=<cell>_tb_op)
+cp "$TPL_ROOT/template_tb.sch" "$DST/testbenches/xschem/${CELL}_tb_op.sch"
+
 # Rename files and directories containing placeholder tokens (deepest first,
 # so renamed parents do not invalidate child paths)
 find "$DST" -depth \( -name '*__CELL__*' -o -name '*__TOP__*' \) | while read -r p; do
@@ -87,13 +90,15 @@ if [ "$TYPE" = "analog" ]; then
     echo "     and the gm/ID equations in     macros/$NAME/scripts/sizing/sizing_$CELL.py,"
     echo "     then run 'make sizing' there (writes the report sizing_$CELL.md)"
     echo "  2. Draw $CELL.sch / $TOP.sch in  macros/$NAME/schematic/xschem/"
-    echo "  3. Add testbenches under         macros/$NAME/testbenches/xschem/"
-    echo "     and enable them in the sim-all target of macros/$NAME/Makefile"
+    echo "  3. Edit the starter testbench    macros/$NAME/testbenches/xschem/${CELL}_tb_op.sch"
+    echo "     (set 'var vdd=', place the DUT; 'make sim-xschem' runs it), add more"
+    echo "     testbenches there and enable them in the sim-all target of macros/$NAME/Makefile"
     echo "  4. Fill in the CACE spec:        macros/$NAME/verification/cace/$CELL.yaml"
 else
     echo "  1. Implement the RTL in          macros/$NAME/rtl/"
     echo "  2. Extend the testbenches under  macros/$NAME/testbenches/{cocotb,verilog}/"
     echo "  3. Adjust the LibreLane config:  macros/$NAME/flow/librelane/config.yaml"
+    echo "  4. Starter VACASK testbench:     macros/$NAME/testbenches/xschem/${CELL}_tb_op.sch (make sim-xschem)"
 fi
 echo "  5. Enable the macro in the top-level Makefile (MACROS list)"
 echo "  6. Fill in the TODOs in macros/$NAME/README.md"

@@ -96,7 +96,7 @@ help: ## Show this help message
 	@echo 'THRESHOLD/MINRES/MINDELAY are full-RC (EXT_MODE=3) extresist settings for magic-pex (defaults 10000 mOhm / 1000 mOhm / 1 ps).'
 	@echo 'DRC_LEVEL defaults to macro. Sets the KLayout DRC level for klayout-drc (precheck|macro|regular).'
 	@echo 'EV_PRECISION defaults to 5 significant digits for xschem ev function.'
-	@echo 'TB selects the Xschem testbench for sim-xschem (default: <CELL>_tb_tran).'
+	@echo 'TB selects the Xschem testbench for sim-xschem (default: __CELL___tb_op).'
 	@echo 'SCRIPT selects the gnuplot script for sim-view-xschem (default: plot_<CELL>, i.e. plot_<CELL>.gp).'
 	@echo 'SIZING_CELL selects the specs_/sizing_ script pair for the sizing target (default: __CELL__).'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
@@ -124,9 +124,10 @@ sizing: ## Run the analytical (gm/ID) sizing: reads specs_$(SIZING_CELL).py, wri
 
 
 # Simulation Targets
-# Testbench for the Xschem simulation targets (default: <CELL>_tb_tran)
+# Testbench for the Xschem simulation targets (default: __CELL___tb_op, which
+# init-macro copies from macros/_templates/template_tb.sch)
 # Override with: make <target> TB=<testbenchname>
-TB ?= $(CELL)_tb_tran
+TB ?= __CELL___tb_op
 # Plotting script for sim-view-xschem (default: plot_<CELL>)
 # Override with: make <target> SCRIPT=<scriptname>
 SCRIPT ?= plot_$(CELL)
@@ -141,6 +142,7 @@ _SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
 	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
 
 sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+	@test -f $(XSCHEM_TB_DIR)/$(TB).sch || { echo "ERROR: no testbench $(XSCHEM_TB_DIR)/$(TB).sch. Pass TB=<name> of a .sch in $(XSCHEM_TB_DIR)/, or start one from macros/_templates/template_tb.sch." >&2; exit 1; }
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
@@ -175,7 +177,7 @@ sim-cace: ## Run CACE (VACASK tool) on CACE_YAML and collect result plots (usage
 sim-all: ## Simulate the macro
 	@echo "TODO(__NAME__): add testbench runs here, e.g.:"
 	@echo "  \$$(MAKE) sim-xschem TB=__CELL___tb_<analysis>"
-#	$(MAKE) sim-xschem TB=__CELL___tb_tran
+#	$(MAKE) sim-xschem TB=__CELL___tb_op
 #	$(MAKE) sim-view-xschem SCRIPT=plot___CELL__
 #	$(MAKE) sim-cace
 .PHONY: sim-all

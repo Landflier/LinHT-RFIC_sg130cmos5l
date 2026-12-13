@@ -114,7 +114,7 @@ help: ## Show this help message
 	@echo 'EXT_MODE defaults to 3 (full-RC). 1=C-decoupled, 2=C-coupled.'
 	@echo 'THRESHOLD/MINRES/MINDELAY are full-RC (EXT_MODE=3) extresist settings for magic-pex (defaults 10000 mOhm / 1000 mOhm / 1 ps).'
 	@echo 'WAVEFORM_VIEWER defaults to gtkwave. Use surfer to launch Surfer instead.'
-	@echo 'TB selects the Xschem testbench for sim-xschem (default: <CELL>_tb_tran).'
+	@echo 'TB selects the Xschem testbench for sim-xschem (default: __CELL___tb_op).'
 	@echo 'SCRIPT selects the gnuplot script for sim-view-xschem (default: plot_<CELL>, i.e. plot_<CELL>.gp).'
 	@echo 'OPEN_ARGS passes extra options to sak-open.py for the open target (e.g. --all).'
 	@echo 'FORCE=1 lets symbol-gl overwrite an existing symbol instead of refusing.'
@@ -142,9 +142,10 @@ lint-verilog-all: ## Lint all Verilog source files (__CELL__, __TOP__)
 
 
 # Simulation Targets
-# Testbench for the Xschem simulation targets (default: <CELL>_tb_tran)
+# Testbench for the Xschem simulation targets (default: __CELL___tb_op, which
+# init-macro copies from macros/_templates/template_tb.sch)
 # Override with: make <target> TB=<testbenchname>
-TB ?= $(CELL)_tb_tran
+TB ?= __CELL___tb_op
 # Plotting script for sim-view-xschem (default: plot_<CELL>)
 # Override with: make <target> SCRIPT=<scriptname>
 SCRIPT ?= plot_$(CELL)
@@ -196,6 +197,7 @@ _SIM_CMD := python3 $(REPO_ROOT)/scripts/vacask_patch_svaricap.py --check && \
 	LINHT_ROOT=$(REPO_ROOT) vacask --extra-tomlfile $(REPO_ROOT)/models/vacask/ihp-sg13cmos5l/.vacaskrc.toml $(TB).spectre
 
 sim-xschem: ## Run TB simulation with Xschem + VACASK in batch mode (usage: make sim-xschem [TB=<testbenchname>])
+	@test -f $(XSCHEM_TB_DIR)/$(TB).sch || { echo "ERROR: no testbench $(XSCHEM_TB_DIR)/$(TB).sch. Pass TB=<name> of a .sch in $(XSCHEM_TB_DIR)/, or start one from macros/_templates/template_tb.sch." >&2; exit 1; }
 	mkdir -p $(XSCHEM_TB_DIR)/simulations
 	mkdir -p $(SIM_PLOT_DIR)/data
 	cd $(XSCHEM_TB_DIR) && xschem -r -x -q --rcfile xschemrc --command ' \
@@ -219,7 +221,7 @@ sim-all: ## Simulate the macro (RTL Verilog + RTL/GL cocotb for __TOP__)
 #	$(MAKE) sim-view-cocotb
 	$(MAKE) sim-gl-cocotb
 #	$(MAKE) sim-view-cocotb
-#	$(MAKE) sim-xschem
+#	$(MAKE) sim-xschem TB=__CELL___tb_op
 .PHONY: sim-all
 # ================================================================================================
 
