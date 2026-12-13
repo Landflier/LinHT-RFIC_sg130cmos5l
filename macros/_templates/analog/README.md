@@ -75,11 +75,15 @@ characterization, verified layout), see [`macros/inverter/`](../inverter/).
    make sim-xschem TB=__CELL___tb_<analysis>
    ```
 
-   Testbenches export plot data with ngspice `wrdata` (with `set wr_vecnames`
-   and `set wr_singlescale`) into `scripts/plot_simulations/data/`. Derived
-   metrics belong in the ngspice control block (`meas`, `deriv()`, ...), not in
-   the plot scripts. Render the result plots with gnuplot (headless, SVG + PDF
-   into `scripts/plot_simulations/figures/`):
+   Start a testbench from the shared sheet `macros/_templates/template_tb.sch`
+   (VACASK model block, supply rails and an `op` control block). VACASK writes
+   one raw file per analysis (`analysis tran1 tran ...` writes `tran1.raw`)
+   into `testbenches/xschem/simulations/`. A Python script reads it with
+   `from vacask.rawfile import rawread`, reduces it to the derived metrics and
+   writes plain tables into `scripts/plot_simulations/data/` (see
+   `macros/pll_top/scripts/plot_simulations/pfd_char.py`). Render the result
+   plots with gnuplot (headless, SVG + PDF into
+   `scripts/plot_simulations/figures/`):
 
    ```sh
    make sim-view-xschem CELL=__CELL__

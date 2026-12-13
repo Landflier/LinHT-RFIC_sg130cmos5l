@@ -52,6 +52,7 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
 
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
+- 2026-12-13: VACASK stops with `Circuit has no unknowns` on a testbench with no sources or devices (the old empty `template_tb.sch`). The template now drives `VDD`/`VSS` from `Script_VACASK`; keep at least one source in a new testbench. (#14)
 - 2026-12-02: import `from vacask.rawfile import rawread`. The container's top-level `rawfile` is an alias that swaps itself in `sys.modules`; imported from parallel threads (CACE jobs) it fails with `cannot import name 'rawread' from 'rawfile'`. (Found building the CACE VACASK plugin.)
 - 2026-12-02: on 2026.11 an `include "sg13cmos5l_stdcell.inc"` in the model block fails with `A model/subcircuit with name 'sg13cmos5l_nand2_1' already exists`, because the netlister now emits the cells itself. Remove the include. (Found moving to 2026.11.)
 - 2026-12-02: the PDK's `sg13_hv_svaricap` fails in VACASK with `Function 'v' not found`; it works only through the repo's `.vacaskrc.toml` (the Makefile passes it). Patched C–V matches ngspice to 0.000 % over −1.2…+1.2 V. (Found moving to 2026.11.)
