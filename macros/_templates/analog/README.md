@@ -10,8 +10,10 @@ Cell naming convention: `__CELL__` is the core cell; `__TOP__` is the wrapper
 cell (with substrate/guard-ring frame) that produces the final GDS and the
 views in `final/`.
 
-For a fully worked analog macro (schematics, testbenches, CACE
-characterization, verified layout), see [`macros/inverter/`](../inverter/).
+For a worked VACASK macro (schematics, testbench, CACE characterization,
+verified layout), see [`macros/pll_top/`](../pll_top/): testbench
+`testbenches/xschem/pdf_tb.sch`, CACE datasheet
+`verification/cace/pfd_top.yaml`.
 
 
 ## Directory Structure
@@ -75,8 +77,11 @@ characterization, verified layout), see [`macros/inverter/`](../inverter/).
    make sim-xschem TB=__CELL___tb_<analysis>
    ```
 
-   Start a testbench from the shared sheet `macros/_templates/template_tb.sch`
-   (VACASK model block, supply rails and an `op` control block). VACASK writes
+   `make init-macro` copies the shared sheet `macros/_templates/template_tb.sch`
+   to `testbenches/xschem/__CELL___tb_op.sch`, the default `TB` of
+   `make sim-xschem` (VACASK model block, supply rails with `var vdd=` to set
+   per macro, and an `op` control block). Start further testbenches from the
+   same sheet. VACASK writes
    one raw file per analysis (`analysis tran1 tran ...` writes `tran1.raw`)
    into `testbenches/xschem/simulations/`. A Python script reads it with
    `from vacask.rawfile import rawread`, reduces it to the derived metrics and
