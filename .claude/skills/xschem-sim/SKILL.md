@@ -17,7 +17,7 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
    make sim-xschem TB=<TB>
    ```
 
-   Xschem netlists to `testbenches/xschem/simulations/<TB>.spectre`; VACASK runs there. The target first checks the svaricap patch against the live PDK (see Reference). Done when `make` exits 0.
+   Xschem netlists to `testbenches/xschem/simulations/<TB>.spectre`; VACASK runs there. The target first checks the svaricap patch against the live PDK (see Reference). Done when `make` exits 0 and the log shows `Running analysis '<name>'` for every analysis.
 
 3. **Read the results.** VACASK names each raw file after its **analysis**, not the testbench (`analysis tran1 tran …` writes `tran1.raw`). Read it with VACASK's Python module, already on the container's `PYTHONPATH`:
 
@@ -55,6 +55,8 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
 - 2026-12-13: `openvaf-r` keeps no Verilog-A state between evaluations: module variables restart at 0 on every Newton iteration, an `@(initial_step)` body runs on every evaluation, and `@(cross)`, `@(timer)` and `transition()` do not compile. A hard `if` on `V(clk)` driving `V(out) <+` aborts the transient (`Timestep too small`). Keep clocked state in internal nodes (master-slave latches with `ddt`, `tanh` clock gates, see `models/verilog-a/mash111/mash111.va`). (Found building the MASH model, #15.)
 - 2026-12-13: a Verilog-A parameter is settable on a VACASK instance line only with `type = "instance"` in its attribute (else `Parameter 'x' not found`; it is a model parameter), and VACASK sees the name in lower case (`n_integer=`, not `N_integer=`). (Found building the MASH model, #15.)
 - 2026-12-13: `openvaf-r` has no `genvar`, and node bus bit-selects need constant indices; unroll repeated node code with `` `define `` macros. (Found building the MASH model, #15.)
+- 2026-12-13: `make sim-xschem` exits 0 when `<TB>.sch` does not exist: xschem logs `unable to open file`, writes a stub netlist, and VACASK runs no analysis. Exit 0 alone is no proof; check the log for `Running analysis` and the raw file for each analysis. (#17)
+- 2026-12-13: VACASK stops with `Circuit has no unknowns` on a testbench with no sources or devices (the old empty `template_tb.sch`). The template now drives `VDD`/`VSS` from `Script_VACASK`; keep at least one source in a new testbench. (#14)
 - 2026-12-02: import `from vacask.rawfile import rawread`. The container's top-level `rawfile` is an alias that swaps itself in `sys.modules`; imported from parallel threads (CACE jobs) it fails with `cannot import name 'rawread' from 'rawfile'`. (Found building the CACE VACASK plugin.)
 - 2026-12-02: on 2026.11 an `include "sg13cmos5l_stdcell.inc"` in the model block fails with `A model/subcircuit with name 'sg13cmos5l_nand2_1' already exists`, because the netlister now emits the cells itself. Remove the include. (Found moving to 2026.11.)
 - 2026-12-02: the PDK's `sg13_hv_svaricap` fails in VACASK with `Function 'v' not found`; it works only through the repo's `.vacaskrc.toml` (the Makefile passes it). Patched C–V matches ngspice to 0.000 % over −1.2…+1.2 V. (Found moving to 2026.11.)
