@@ -91,6 +91,44 @@ path = ["tutorial/.gitignore", "tutorial/index.qmd", "tutorial/fig/**"]
 SPDX-FileCopyrightText = "2026 Simon Dorrer and Harald Pretl"
 SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
 
+# Project files contributed to this fork (author from git history).
+
+[[annotations]]
+path = ["AGENTS.md", "GLOSSARY.md", "docs/agents/**"]
+SPDX-FileCopyrightText = "2026 Vasil Yordanov"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
+[[annotations]]
+path = ["macros/_templates/frame.sym", "macros/_templates/*/README.md", "macros/_templates/*/schematic/xschem/xschemrc", "macros/_templates/*/testbenches/xschem/xschemrc", "macros/_templates/analog/verification/cace/__CELL__.yaml", "macros/_templates/analog/verification/cace/templates/xschemrc", "macros/_templates/digital/flow/librelane/pin_order.cfg"]
+SPDX-FileCopyrightText = "2026 Vasil Yordanov"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
+[[annotations]]
+path = ["macros/pll_top/.gitignore", "macros/pll_top/doc/**", "macros/pll_top/em/.gitignore", "macros/pll_top/em/stackup/SG13CMOS5L.xml", "macros/pll_top/scripts/plot_simulations/figures/**", "macros/pll_top/verification/cace/*.yaml", "macros/pll_top/verification/cace/templates/**"]
+SPDX-FileCopyrightText = "2026 Vasil Yordanov"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
+# The two plot scripts carry their own Apache-2.0 SPDX license line.
+[[annotations]]
+path = "macros/pll_top/scripts/plot_simulations/*.py"
+SPDX-FileCopyrightText = "2026 Vasil Yordanov"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["models/vacask/ihp-sg13cmos5l/.vacaskrc.toml", "scripts/sizing/data/**", "scripts/gnuplot/README.md", "scripts/gnuplot/dot_gnuplot", "scripts/gnuplot/install.sh", "scripts/gnuplot/*.gp"]
+SPDX-FileCopyrightText = "2026 Vasil Yordanov"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
+[[annotations]]
+path = "docs/mash_interface.md"
+SPDX-FileCopyrightText = "2026 Sabbir Bhuiyan"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
+[[annotations]]
+path = "python_model/**"
+SPDX-FileCopyrightText = "2026 Filip Cichowski"
+SPDX-License-Identifier = "Apache-2.0 WITH SHL-2.1"
+
 # Third-party files keep their original copyright and license.
 
 [[annotations]]
@@ -102,3 +140,25 @@ SPDX-License-Identifier = "Apache-2.0"
 path = ["packaging/layout/EP_PACKAGES_08022018.gds", "packaging/layout/OP_QFN32_A4_FIT.gds"]
 SPDX-FileCopyrightText = "2018 EUROPRACTICE"
 SPDX-License-Identifier = "LicenseRef-EUROPRACTICE"
+
+# PDK model files copied (and patched) by scripts/vacask_patch_svaricap.py.
+[[annotations]]
+path = "models/vacask/ihp-sg13cmos5l/cornerMOShv.lib"
+SPDX-FileCopyrightText = "2023 IHP PDK Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = ["models/vacask/ihp-sg13cmos5l/sg13g2_svaricaphv_mod.lib", "models/vacask/ihp-sg13cmos5l/sg13g2_svaricaphv_mod_mismatch.lib"]
+SPDX-FileCopyrightText = "2025 IHP PDK Authors"
+SPDX-License-Identifier = "Apache-2.0"
+
+# The xschem template sheets carry the xschem GPL notice in their header.
+[[annotations]]
+path = ["macros/_templates/template_cell.sch", "macros/_templates/template_tb.sch"]
+SPDX-FileCopyrightText = "1998-2024 Stefan Frederik Schippers"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "scripts/gnuplot/fonts/**"
+SPDX-FileCopyrightText = "2001-2021 The STIX Fonts Project Authors"
+SPDX-License-Identifier = "OFL-1.1"
