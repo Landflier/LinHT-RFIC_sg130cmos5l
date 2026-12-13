@@ -142,23 +142,33 @@ DATE="$(LC_ALL=C date +'%B %-d, %Y')"
 # Template text -> submodule text, before the names are substituted (so a
 # subcell name is never rewritten). Rename the top's active-low reset_n_i to
 # the core-level active-high reset_i and invert every level driven onto it
-# (Verilog 1'b0/1'b1, cocotb 0/1).
+# (Verilog 1'b0/1'b1, cocotb 0/1). Only lines of the two forms below are
+# inverted; the guard further down refuses any other use.
+VLOG_LEVEL="reset_n *= *1'b[01];"            # reset_n = 1'b0;
+COCOTB_LEVEL='reset_n_i\.value *= *[01]$'    # dut.reset_n_i.value = 0
 active_high_reset() {
     sed -E \
-        -e "/reset_n *= *1'b[01]/ { s/1'b0/1'b@/; s/1'b1/1'b0/; s/1'b@/1'b1/ }" \
-        -e '/reset_n_i\.value *= *[01]$/ { s/= *0$/= @/; s/= *1$/= 0/; s/= @$/= 1/ }' \
+        -e "/$VLOG_LEVEL/ { s/1'b0/1'b@/; s/1'b1/1'b0/; s/1'b@/1'b1/ }" \
+        -e "/$COCOTB_LEVEL/ { s/= *0\$/= @/; s/= *1\$/= 0/; s/= @\$/= 1/ }" \
         -e 's/\<reset_n_i\>/reset_i/g; s/\<reset_n\>/reset/g; s/active-low reset/active-high reset/g' \
         "$1"
 }
 
 is_digital_tb() { [ "$TYPE" = "digital" ] && [[ "$1" == testbenches/* ]]; }
 
-# Refuse to scaffold if a template edit left a reset the rules above miss
+# Refuse to scaffold (before writing any file) when a template edit uses the
+# reset in a form active_high_reset does not invert: any other assignment or
+# comparison, or a reset_n / active-low left after the conversion.
 for i in "${!SRCS[@]}"; do
-    if is_digital_tb "${SRCS[$i]}" &&
-       active_high_reset "$TPL_ROOT/$TYPE/${SRCS[$i]}" | grep -q -e 'reset_n' -e 'active-low'; then
-        echo "ERROR: macros/_templates/$TYPE/${SRCS[$i]} drives a reset that" >&2
-        echo "       active_high_reset in $(basename "$0") does not convert" >&2
+    is_digital_tb "${SRCS[$i]}" || continue
+    tpl="$TPL_ROOT/$TYPE/${SRCS[$i]}"
+    missed="$(grep -nE '\<reset_n[a-z_]*(\.value)? *(<=|=)' "$tpl" \
+              | grep -vE -e "$VLOG_LEVEL" -e "$COCOTB_LEVEL" || true)"
+    missed+="$(active_high_reset "$tpl" | grep -nE 'reset_n|active-low' || true)"
+    if [ -n "$missed" ]; then
+        echo "ERROR: macros/_templates/$TYPE/${SRCS[$i]} uses the reset in a form" >&2
+        echo "       active_high_reset in $(basename "$0") does not convert:" >&2
+        echo "$missed" >&2
         exit 1
     fi
 done
