@@ -945,18 +945,17 @@ To keep the runtime low while still covering the full toolchain, the regression 
 - The counter macro is hardened with `librelane-magicdrc` (only **Magic DRC** enabled, the slower KLayout DRC is skipped). Netgen LVS still runs as part of the flow.
 - The chip top-level runs `librelane-nodrc`. All DRC checks are skipped to save runtime on the large top-level assembly. The macros and IP blocks are DRC-checked individually beforehand, so this only leaves the top-level routing/fill unchecked.
 - The LibreLane runs skip KLayout DRC (`sak-drc.sh`). The bondpad and logo IP builds still exercise it, and so does the inverter `klayout-verify`.
-- Only **one** logo (`sg13cmos5l_ip__jku`) is regenerated. It is the only step that exercises the PNG to GDS flow. The second logo (`sg13cmos5l_ip__jku_names`) uses an identical toolchain and reuses its committed views.
+- Both logos are regenerated (`build-logos`), because no `final/` view of an IP is committed and the chip configuration reads both.
 - Exactly **one** CACE parameter set is run (the AC VDD sweep `ac_params`, no Monte Carlo). Swap `ac_params` for `ac_mc_params` / `ac_mm_params` in the target to also exercise the Monte Carlo flow.
 
-The regression runs bottom-up. First come the inverter and counter macros. Then come the top-level prerequisites (submodules, bondpad, logo). Last comes the chip top-level LibreLane run, which integrates the freshly built macros and IP. After the counter is hardened, `copy-final` and `copy-netlist` copy its fresh `flow/final/` views into `macros/counter/final/` and `macros/counter/netlist/`. The gate-level simulation (`sim-gl-cocotb`) and the chip top-level integration then use the freshly built outputs, and not the committed ones.
+The regression runs bottom-up. First come the inverter and counter macros. Then come the top-level prerequisites (bondpad, logos) and the chip RTL simulation (`sim-rtl-cocotb`, which reads the `final/vh/` stubs of the inverter, the bondpad and both logos). Then comes the chip top-level LibreLane run, which integrates the freshly built macros and IP. Last, `copy-netlist` and `sim-gl-cocotb` simulate the hardened chip netlist. After the counter is hardened, `copy-final` and `copy-netlist` copy its fresh `flow/final/` views into `macros/counter/final/` and `macros/counter/netlist/`. No `final/` of the example macros or the IPs is committed: the regression builds every view the chip reads, in this order, and the outputs are gitignored, so a run leaves `git status` clean. `init-submodules` is not part of the regression: `.gitmodules` names `flow/artistic`, but no submodule commit is recorded, so the step does nothing in a clone.
 
 The following tools and flows are checked:
 
 | Tool / flow | Where it is exercised |
 | --- | --- |
-| git submodules | `init-submodules` |
 | KLayout scripting (bondpad generator), KLayout DRC, Magic DRC | `build-bondpad` |
-| PNG to GDS logo generation, KLayout DRC, Magic DRC | `sg13cmos5l_ip__jku all` (single logo) |
+| PNG to GDS logo generation, KLayout DRC, Magic DRC | `build-logos` |
 | Xschem + VACASK (analog simulation) | inverter `sim-xschem` (`inverter_tb_dc_vout`) |
 | CACE (+ VACASK, `scripts/cace/cace_vacask.py`) | inverter CACE, single parameter set (`ac_params`) |
 | KLayout DRC (`sak-drc.sh`) + KLayout LVS (`sak-lvs.sh`) | inverter `klayout-verify CELL=inverter_top` |
@@ -964,7 +963,7 @@ The following tools and flows are checked:
 | Magic LEF export + LIB + Verilog stub + `sak-render.py` render | inverter `build-top` |
 | Verilator lint | counter `lint-verilog-all` |
 | Icarus Verilog (`iverilog`/`vvp`) | counter `sim-rtl-verilog` |
-| cocotb (RTL + gate-level) | counter `sim-rtl-cocotb`, `sim-gl-cocotb` |
+| cocotb (RTL + gate-level) | counter `sim-rtl-cocotb`, `sim-gl-cocotb`; chip `sim-rtl-cocotb`, `sim-gl-cocotb` (after `copy-netlist`) |
 | Yosys + nextpnr-ice40 + icepack (FPGA) | counter `build-fpga` |
 | LibreLane (OpenROAD / Yosys / KLayout streamout / Netgen LVS) | counter `librelane-magicdrc`, chip `librelane-nodrc` |
 | Magic DRC (sign-off, run inside LibreLane) | counter `librelane-magicdrc` |

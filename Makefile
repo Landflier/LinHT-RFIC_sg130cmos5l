@@ -559,12 +559,19 @@ regression: ## Regression test target for IIC-OSIC-TOOLS
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-cocotb
 	$(MAKE) -C $(MACROS_DIR)/counter sim-gl-xschem
 
-# 	Top-level assembly
-	$(MAKE) init-submodules
+# 	Top-level assembly. No final/ of the IPs and the example macros is committed, so the
+# 	steps above and build-logos (both logos) produce every view the chip config reads.
+# 	init-submodules is not run: no submodule gitlink is committed (flow/artistic is
+# 	gitignored), and git cannot run in a worktree mounted into the container.
 	$(MAKE) build-bondpad
-	$(MAKE) -C $(IP_DIR)/sg13cmos5l_ip__jku all
+	$(MAKE) build-logos
+# 	Chip RTL: cocotb reads the .vh stubs of the inverter, the bondpad and both logos.
+	$(MAKE) sim-rtl-cocotb
 # 	librelane-nodrc: full RTL-to-GDS. DRC is skipped for runtime.
 	$(MAKE) librelane-nodrc
+# 	Chip gate level: cocotb on the hardened netlist (the VACASK-only flow has no chip-level Xschem testbench).
+	$(MAKE) copy-netlist
+	$(MAKE) sim-gl-cocotb
 .PHONY: regression
 # ================================================================================================
 
