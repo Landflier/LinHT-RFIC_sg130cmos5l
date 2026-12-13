@@ -41,7 +41,7 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
    make build-top     # librelane, copy-reports, copy-final, copy-netlist, copy-render, render-gds
    ```
 
-   LibreLane stops with an error on DRC, LVS or timing violations, so exit 0 means a clean run. Done when it exits 0 and `verification/` shows: `stapostpnr_summary.rpt` 0 setup and 0 hold violations at all six corners, `lvs.netgen.rpt` `Circuits match uniquely.`, `drc.magic.rpt` `COUNT: 0`, every rule 0 in `drc.klayout.json`. `make librelane` alone reruns only the flow; its run directory is `flow/librelane/runs/RUN_<date>/`.
+   Done when it exits 0 and `verification/` shows: `stapostpnr_summary.rpt` 0 setup and 0 hold violations at all six corners, `lvs.netgen.rpt` `Circuits match uniquely.`, `drc.magic.rpt` `COUNT: 0`, every rule 0 in `drc.klayout.json`. `make librelane` alone reruns only the flow; its run directory is `flow/librelane/runs/RUN_<date>/`.
 
 5. **Symbol.** For a new macro, once: `make symbol-gl` writes `schematic/xschem/<top>.sym` from `netlist/pnl/<top>.pnl.v`. Edit it by hand and commit it; it is a source file. After every later hardening run, `make symbol-check`. Done when `symbol-check` exits 0 and prints `<n> pins match the <n> ports`.
 
@@ -60,14 +60,14 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
    make -C models/verilog-a/mash111 compare   # builds, then checks 6 cases x 4200 cycles
    ```
 
-   Done when `compare` prints `PASS: …` and exits 0. A new model gets the same three files. openvaf-r keeps no Verilog-A state, so clocked state lives in internal nodes; read the openvaf-r and instance-parameter entries in the `xschem-sim` Gotchas before writing one.
+   Done when `compare` prints `PASS: …` and exits 0. A new model gets the same three files. Read the openvaf-r and instance-parameter entries in the `xschem-sim` Gotchas before writing one.
 
    In an Xschem testbench, put the model into a `simulator_commands.sym` block with `simulator=vacask` (path relative to `testbenches/xschem/simulations/`, where VACASK runs):
 
    ```
    load "../../../../../models/verilog-a/mash111/mash111.osdi"
    model mash mash111
-   xmash (clk rst_n ndiv) mash frac_word=648119 n_integer=67
+   xmash (clk VDD ndiv) mash frac_word=648119 n_integer=67   // rst_n tied high; drive it for a reset
    ```
 
    Run it with `xschem-sim` (`make sim-xschem TB=<tb>`). Done when the testbench output matches the model's golden reference.
@@ -78,10 +78,10 @@ This skill is the **sequence**. Each step names its exit criterion; run every co
 
 ## Reference
 
-- Scratch run on 2026.11 (#16), macro from `make init-macro MACRO=scratch_t16b TYPE=digital` with the template unchanged, quoted as exit status, wall time:
+- Scratch run on 2026.11 (#16), macro from `make init-macro MACRO=scratch_t16b TYPE=digital` (template as fixed in #16, scaffold unedited), quoted as exit status, wall time:
   - `init-macro` 0, 0.2 s; `init-submodule … SUB=scratch_sub TYPE=digital` 0, 0.1 s
   - submodule as scaffolded: `lint-verilog CELL=scratch_sub` 0, 0.2 s; `sim-rtl-verilog CELL=scratch_sub` 2; `sim-rtl-cocotb CELL=scratch_sub` 0 with `FAIL=1` (Gotchas)
-  - `lint-verilog-all` 0, 0.5 s; `sim-rtl-verilog` 0, 0.04 s; `sim-rtl-cocotb` 0, 1.8 s (`TESTS=1 PASS=1 FAIL=0`)
+  - `lint-verilog-all` 0, 0.5 s; `sim-rtl-verilog` 0, 0.04 s; `sim-rtl-cocotb` 0, 1.8 s (`TESTS=1 PASS=1 FAIL=0`): standalone on an identical earlier scaffold, again inside `build-scratch_t16b`
   - `build-top` 0, 149 s; reports: 0 setup and 0 hold violations at all six corners, `Circuits match uniquely.`, Magic `COUNT: 0`, KLayout all rules 0
   - `symbol-gl` 0, 0.1 s; `symbol-check` 0, 0.2 s (`6 pins match the 6 ports`); `sim-gl-cocotb` 0, 1.8 s (`FAIL=0`; the build read `final/nl/scratch_t16b_top.nl.v` and `sg13cmos5l_stdcell.v`)
   - `make build-scratch_t16b` (root) 0, 168 s; `magic-pex` wrote `netlist/pex/scratch_t16b_top_magic_pex_3.spice`, both cocotb summaries `FAIL=0`
