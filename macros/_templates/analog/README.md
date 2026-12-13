@@ -10,8 +10,8 @@ Cell naming convention: `__CELL__` is the core cell; `__TOP__` is the wrapper
 cell (with substrate/guard-ring frame) that produces the final GDS and the
 views in `final/`.
 
-For a worked VACASK macro (schematics, testbench, CACE characterization,
-verified layout), see [`macros/pll_top/`](../pll_top/): testbench
+For a worked VACASK macro (sizing, schematics, testbench, CACE datasheet),
+see [`macros/pll_top/`](../pll_top/): testbench
 `testbenches/xschem/pdf_tb.sch`, CACE datasheet
 `verification/cace/pfd_top.yaml`.
 
