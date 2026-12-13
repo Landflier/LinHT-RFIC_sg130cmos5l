@@ -253,7 +253,7 @@ make sim-view-xschem SCRIPT=plot_inverter
 
 Runs [CACE](https://github.com/fossi-foundation/cace) characterization for the inverter macro using `verification/cace/inverter.yaml`. CACE has no VACASK tool of its own, so the target runs it through `scripts/cace/cace_vacask.py` at the repository root, which adds a `vacask` tool. The template `verification/cace/templates/inverter_tb_ac.sch` wraps the AC analysis in a one-sample Monte Carlo loop, and `verification/cace/scripts/measure_ac.py` reads `Adc_ol_dB` (gain at 10 Hz) and `fcu` (upper -3 dB frequency) from its raw file.
 
-The `sim-cace` target runs these parameter sets in sequence:
+The `sim-cace` target runs the parameter sets in `CACE_PARAMS`, by default in this sequence:
 - `ac_mm_params`
 - `ac_mc_params`
 - `ac_params`
@@ -264,6 +264,7 @@ Run with:
 
 ```sh
 make sim-cace
+make sim-cace CACE_PARAMS=ac_params   # a subset, as the root regression runs it
 ```
 
 Result plots are saved to:
