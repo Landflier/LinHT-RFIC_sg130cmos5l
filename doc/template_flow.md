@@ -242,7 +242,7 @@ Each schematic folder puts itself and its sibling testbenches folder on the libr
 | `.../cace/templates` | `.../cace/templates/simulations` |
 | anywhere else (a PDK example) | left at the value the `xschemrc` pinned |
 
-It runs twice. It runs once while the `xschemrc` is read, using that file's own folder. It runs again through Xschem's `load_file_postprocess` hook, for every schematic that is opened afterwards. The second call is the important one. The chip top-level puts the macro folders on the library path, so you can open a macro testbench from a chip top-level session. Without the hook, its netlist would land in `testbenches/xschem/simulations/`. ngspice resolves relative includes such as `.include ../../../netlist/pex/inverter_magic_pex_3.spice` against the netlist file. They would then point at the wrong tree, and the simulation would abort. With the hook, the netlist always lands next to its own schematic, and the includes resolve.
+It runs twice. It runs once while the `xschemrc` is read, using that file's own folder. It runs again through Xschem's `load_file_postprocess` hook, for every schematic that is opened afterwards. The second call is the important one. The chip top-level puts the macro folders on the library path, so you can open a macro testbench from a chip top-level session. Without the hook, its netlist would land in `testbenches/xschem/simulations/`. The simulator resolves relative includes such as `include "../../../netlist/pex/inverter_magic_pex_3.inc"` against the netlist file. They would then point at the wrong tree, and the simulation would abort. With the hook, the netlist always lands next to its own schematic, and the includes resolve.
 
 A `set netlist_dir` passed on the Xschem command line still wins, because `--command` runs after the file is loaded. The LVS netlist targets rely on this to write into `netlist/schematic/` instead.
 
@@ -283,7 +283,7 @@ Every component follows the same principle. The simulations always run last, so 
 
 | Makefile | `all` flow |
 | --- | --- |
-| [`macros/counter/`](../macros/counter/) (digital) | lint -> build (FPGA and LibreLane, including the XSPICE model) -> extract (PEX of the hardened GDS) -> simulate. DRC and LVS run inside the LibreLane flow. |
+| [`macros/counter/`](../macros/counter/) (digital) | lint -> build (FPGA and LibreLane, including the VACASK gate-level netlist) -> extract (PEX of the hardened GDS) -> simulate. DRC and LVS run inside the LibreLane flow. |
 | [`macros/inverter/`](../macros/inverter/) (analog) | verify (DRC, LVS, PEX) -> build (LEF, LIB, Verilog stub, GDS, render) -> simulate |
 | [`ip/*`](../ip/) (bondpad, logos) | build -> verify (DRC) |
 | top level | build -> verify (DRC) -> simulate -> package |
@@ -592,7 +592,7 @@ make build-counter
 For each digital macro this dispatches to its in-tree `make all`. That target runs the macro's full flow:
 
 1. lint
-2. build (FPGA and LibreLane, including netlists and the XSPICE model)
+2. build (FPGA and LibreLane, including netlists and the VACASK gate-level netlist)
 3. verify (DRC and LVS within the LibreLane flow)
 4. extract (`magic-pex` on the hardened GDS)
 5. simulate
@@ -988,7 +988,7 @@ To keep the runtime low while still covering the full toolchain, the regression 
 - Only **one** logo (`sg13cmos5l_ip__jku`) is regenerated. It is the only step that exercises the PNG to GDS flow. The second logo (`sg13cmos5l_ip__jku_names`) uses an identical toolchain and reuses its committed views.
 - Exactly **one** CACE parameter set is run (the AC VDD sweep `ac_params`, no Monte Carlo). Swap `ac_params` for `ac_mc_params` / `ac_mm_params` in the target to also exercise the Monte Carlo flow.
 
-The regression runs bottom-up. First come the inverter and counter macros. Then come the top-level prerequisites (submodules, bondpad, logo). Last comes the chip top-level LibreLane run, which integrates the freshly built macros and IP. After the counter is hardened, `copy-final` copies its fresh `flow/final/` views into `macros/counter/final/`. The gate-level simulation (`sim-gl-cocotb`) and the chip top-level integration then use the freshly built outputs, and not the committed ones.
+The regression runs bottom-up. First come the inverter and counter macros. Then come the top-level prerequisites (submodules, bondpad, logo). Last comes the chip top-level LibreLane run, which integrates the freshly built macros and IP. After the counter is hardened, `copy-final` and `copy-netlist` copy its fresh `flow/final/` views into `macros/counter/final/` and `macros/counter/netlist/`. The gate-level simulation (`sim-gl-cocotb`) and the chip top-level integration then use the freshly built outputs, and not the committed ones.
 
 The following tools and flows are checked:
 
@@ -997,8 +997,8 @@ The following tools and flows are checked:
 | git submodules | `init-submodules` |
 | KLayout scripting (bondpad generator), KLayout DRC, Magic DRC | `build-bondpad` |
 | PNG to GDS logo generation, KLayout DRC, Magic DRC | `sg13cmos5l_ip__jku all` (single logo) |
-| Xschem + ngspice (analog simulation) | inverter `sim-xschem` (`inverter_tb_dc_vout`) |
-| CACE (+ ngspice) | inverter CACE, single parameter set (`ac_params`) |
+| Xschem + VACASK (analog simulation) | inverter `sim-xschem` (`inverter_tb_dc_vout`) |
+| CACE (+ VACASK, `scripts/cace/cace_vacask.py`) | inverter CACE, single parameter set (`ac_params`) |
 | KLayout DRC (`sak-drc.sh`) + KLayout LVS (`sak-lvs.sh`) | inverter `klayout-verify CELL=inverter_top` |
 | Magic DRC (`sak-drc.sh`) + Magic extract + Netgen LVS (`sak-lvs.sh`) + Magic PEX (`sak-pex.sh`) | inverter `magic-verify CELL=inverter_top` |
 | Magic LEF export + LIB + Verilog stub + `sak-render.py` render | inverter `build-top` |
@@ -1008,8 +1008,8 @@ The following tools and flows are checked:
 | Yosys + nextpnr-ice40 + icepack (FPGA) | counter `build-fpga` |
 | LibreLane (OpenROAD / Yosys / KLayout streamout / Netgen LVS) | counter `librelane-magicdrc`, chip `librelane-nodrc` |
 | Magic DRC (sign-off, run inside LibreLane) | counter `librelane-magicdrc` |
-| `verilog2sym.py` (Xschem symbol check) + `spi2xspice.py` + `sak-pin-reorder.py` (XSPICE model) | counter `generate-xspice` |
-| Xschem gate-level | counter `sim-gl-xschem` |
+| `verilog2sym.py` (Xschem symbol check) + `spice_strip_blackboxes.py` + `sak-pin-reorder.py` + `pex_to_vacask.py` (VACASK gate-level netlist) | counter `sim-gl-xschem` (runs `generate-vacask`) |
+| Xschem + VACASK gate-level (transistor-level standard cells) | counter `sim-gl-xschem` |
 
 
 ### Clean
