@@ -223,7 +223,7 @@ make sim-xschem TB=inverter_top_tb_tran_pex     # post-layout, needs make magic-
 | `inverter_tb_ac_ol` | AC, 0.1 Hz to 10 GHz (`ac_ol.raw`) | 31.33 dB, f<sub>c</sub> 2.895 MHz, UGB 107 MHz |
 | `inverter_tb_tran` | 1 kHz, 10 mV sine (`tran_inv.raw`) | 0.645 V<sub>pp</sub> output |
 | `inverter_top_tb_tran` | same on `inverter_top` (`tran_top.raw`) | 0.645 V<sub>pp</sub> on `vout1` |
-| `inverter_top_tb_tran_pex` | same on the Magic RC PEX netlist of `inverter_top` (`tran_top_pex.raw`) | |
+| `inverter_top_tb_tran_pex` | same on the Magic RC PEX netlist of `inverter_top` (`tran_top_pex.raw`) | 0.674 V<sub>pp</sub> on `vout1`; the output bias sits 30 to 40 mV above the schematic run and differs per inverter (likely the extracted supply routing at the 3.1 mA mid-rail current) |
 
 All available testbench schematics are located in `testbenches/xschem/`. Generated netlists and raw files are written to `testbenches/xschem/simulations/`.
 

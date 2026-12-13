@@ -55,7 +55,7 @@ The repo simulates with **VACASK only**. Run every command through the `osic-con
 <!-- Dated one-liners, newest first. Add one in the same PR whenever a tool fails or a workaround is found. Link the issue or PR. -->
 
 - 2026-12-13: `spice_ignore=true` does not drop an instance from a Spectre (VACASK) netlist; add `spectre_ignore=true` next to it. (#20)
-- 2026-12-13: a testbench that declares `model vsource vsource` (or `capacitor`/`resistor`) next to a `vsource.sym` instance fails, because Xschem already appends those models to the Spectre netlist. Declare models only for sources written as netlist text (`model vsrc vsource`). (#20)
+- 2026-12-13: a testbench that declares `model vsource vsource` (or `capacitor`/`resistor`) next to a `vsource.sym` instance fails with `A model/subcircuit with name 'vsource' already exists`, because Xschem already appends those models to the Spectre netlist. Declare models only for sources written as netlist text (`model vsrc vsource`). (#20)
 - 2026-12-13: `include "sg13cmos5l_stdcell.inc"` fails with `File not found`: the container's default `.vacaskrc.toml` puts `libs.ref/sg13g2_stdcell/vacask` on the include path. Tcl `$env(PDK_ROOT)` in a `simulator_commands.sym` value is not substituted either. `macros/counter` writes the full path into its generated netlist (`generate-vacask`). (#20)
 
 - 2026-12-13: VACASK stops with `Circuit has no unknowns` on a testbench with no sources or devices (the old empty `template_tb.sch`). The template now drives `VDD`/`VSS` from `Script_VACASK`; keep at least one source in a new testbench. (#14)
