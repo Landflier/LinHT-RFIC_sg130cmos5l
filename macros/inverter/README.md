@@ -72,9 +72,9 @@ The top cell `inverter_top` is 54.18 µm × 81.92 µm and holds four `inverter` 
 │     ├─ 📁 plot_simulations/
 │     │  ├─ 📁 data/
 │     │  ├─ 📁 figures/
-│     │  ├─ ngspice2python.py
 │     │  ├─ plot_inverter.py
-│     │  └─ plot_inverter_top.py
+│     │  ├─ plot_inverter_top.py
+│     │  └─ vacask2python.py
 │     ├─ *_tb_*.sch
 │     ├─ inverter_tb_ac_ol.sch
 │     ├─ inverter_tb_tran.sch
@@ -140,7 +140,7 @@ Clicking a button launches the matching tool in the file's own directory, so Xsc
 | `.gds`, `.gds.gz`, `.oas`, `.oas.gz` | KLayout in edit mode |
 | `.mag` | Magic |
 | `.vcd`, `.fst`, `.gtkw` | GTKWave |
-| `.raw` | gaw (ngspice rawfile) |
+| `.raw` | gaw (SPICE rawfile, as written by VACASK) |
 | `.png`, `.pdf` | the desktop's handler (`xdg-open`) |
 | `.sv`, `.svh`, `.v`, `.vh`, `.vhd`, `.vhdl`, `.spice`, `.cir`, `.sp`, `.cdl`, `.sdc`, `.lef`, `.lib`, `.tcl`, `.mk`, `.yaml`, `.json`, `.py`, `.qmd`, `.tex`, `.md` and `Makefile` | gvim |
 
@@ -192,11 +192,11 @@ The Makefile defines a `_GDS_EXT` variable that auto-selects the layout file ext
 
 ### Run Xschem Testbench Simulation
 
-Runs a single Xschem testbench in batch mode (no display): saves the schematic, exports the netlist to `testbenches/xschem/simulations/`, and runs the simulator.
+Runs a single Xschem testbench in batch mode (no display) with [VACASK](https://codeberg.org/arpadbuermen/VACASK), the only simulator of this repository: saves the schematic, exports the Spectre-format netlist to `testbenches/xschem/simulations/`, and runs `vacask` there.
 
-The target netlists the testbench with `xschem netlist` and then invokes `ngspice -b` directly instead of using `xschem simulate`. `xschem simulate` would spawn an interactive ngspice in a terminal detached from `make`: the target would return immediately, the result would never be checked, and the process (with its X server) would leak. Running the simulator directly makes `make` block until the run finishes and see its exit status.
+The target netlists the testbench with `xschem netlist` and then invokes `vacask` directly instead of using `xschem simulate`, so `make` blocks until the run finishes and sees its exit status. It first checks the repository's svaricap patch (`models/vacask/`) against the PDK (`scripts/vacask_patch_svaricap.py --check`) and passes its `.vacaskrc.toml` to VACASK.
 
-Because the run is headless, the `plot` commands in a testbench's `.control` block are a no-op and no plot windows appear. Every testbench instead exports its results with `wrdata` to `testbenches/xschem/plot_simulations/data/`, from where they are plotted with `sim-view-xschem`.
+Every testbench carries two `simulator_commands.sym` blocks with `simulator=vacask`: `Libs_Vacask` includes the PDK's VACASK model libraries, `Script_VACASK` holds the `control ... endc` block with the analyses. All tunable values (`vdd`, `vcm`, `cload`, ...) are `var` statements in the control block. VACASK writes one raw file per analysis, named after the analysis (`analysis ac_ol ac ...` writes `ac_ol.raw`), into `testbenches/xschem/simulations/`; the plotting scripts read them from there.
 
 The testbench is selected with the `TB` variable, given without the `.sch` extension (default: `<CELL>_tb_tran`):
 
@@ -212,11 +212,22 @@ make sim-xschem TB=inverter_tb_ac_ol
 make sim-xschem TB=inverter_tb_tran
 make sim-xschem TB=inverter_tb_dc_vout
 make sim-xschem TB=inverter_top_tb_tran
+make sim-xschem TB=inverter_tb_dc_vout_pex      # post-layout, needs make magic-pex CELL=inverter
+make sim-xschem TB=inverter_top_tb_tran_pex     # post-layout, needs make magic-pex CELL=inverter_top
 ```
 
-All available testbench schematics are located in `testbenches/xschem/`. Generated netlists are written to `testbenches/xschem/simulations/`.
+| Testbench | Analysis (raw file) | Result (VACASK, `tt`, 27 °C) |
+|-----------|---------------------|------------------------------|
+| `inverter_tb_dc_vout` | DC sweep of `vin` (`dc_vout.raw`) | switching threshold 745.06 mV |
+| `inverter_tb_dc_vout_pex` | same on the Magic RC PEX netlist (`dc_vout_pex.raw`) | switching threshold 745.14 mV |
+| `inverter_tb_ac_ol` | AC, 0.1 Hz to 10 GHz (`ac_ol.raw`) | 31.33 dB, f<sub>c</sub> 2.895 MHz, UGB 107 MHz |
+| `inverter_tb_tran` | 1 kHz, 10 mV sine (`tran_inv.raw`) | 0.645 V<sub>pp</sub> output |
+| `inverter_top_tb_tran` | same on `inverter_top` (`tran_top.raw`) | 0.645 V<sub>pp</sub> on `vout1` |
+| `inverter_top_tb_tran_pex` | same on the Magic RC PEX netlist of `inverter_top` (`tran_top_pex.raw`) | |
 
-Every testbench pulls in a FET `.save` file through its `SAVE` code block (for example `.include inverter_tb_ac_ol.save`). That file lists the operating-point parameters of every transistor (`ids`, `gm`, `gds`, `vth` and so on), which the `annotate_fet_params` symbols and the `Annotate OP` launcher read back from the raw file. The include uses the bare file name, so it resolves inside `testbenches/xschem/simulations/`, where ngspice runs. Both `sim-xschem` and the schematic's `Simulate` launcher write the file on every run, so it always matches the devices currently in the schematic and a fresh clone needs no manual export. Xschem's **IHP > Create FET .save file** menu entry writes the same file by hand.
+All available testbench schematics are located in `testbenches/xschem/`. Generated netlists and raw files are written to `testbenches/xschem/simulations/`.
+
+The two `_pex` testbenches place `<cell>_pex.sym` instead of `<cell>.sym` and include the VACASK conversion of the Magic RC extraction, `netlist/pex/<cell>_magic_pex_3.inc`, which `magic-pex` writes. The other testbenches simulate the schematic and need no PEX netlist. The `<cell>.sym` and `<cell>_pex.sym` instances drawn above each testbench are not netlisted (`spice_ignore`, `spectre_ignore`); they are there to be copied in.
 
 
 ### Plot Xschem Simulation Results
@@ -228,7 +239,7 @@ make sim-view-xschem                      # run the default plotting script (plo
 make sim-view-xschem SCRIPT=<scriptname>  # run another plotting script
 ```
 
-The target runs `SHOW_PLOTS=1 python3 testbenches/xschem/plot_simulations/<SCRIPT>.py`. Every script writes its figures to `testbenches/xschem/plot_simulations/figures/`. Run through `sim-view-xschem`, the script additionally opens the plot windows when a display is available (e.g. the container's X/VNC session). Headless, only the figures are written.
+The target runs `SHOW_PLOTS=1 python3 testbenches/xschem/plot_simulations/<SCRIPT>.py`. The scripts read the VACASK raw files in `testbenches/xschem/simulations/` through `vacask2python.py`, so run the testbenches first: `plot_inverter` needs `inverter_tb_ac_ol` and `inverter_tb_dc_vout`, `plot_inverter_top` needs `inverter_top_tb_tran`. Every script writes its figures to `testbenches/xschem/plot_simulations/figures/`. Run through `sim-view-xschem`, the script additionally opens the plot windows when a display is available (e.g. the container's X/VNC session). Headless, only the figures are written.
 
 Examples:
 
@@ -240,7 +251,7 @@ make sim-view-xschem SCRIPT=plot_inverter
 
 ### CACE Simulations
 
-Runs [CACE](https://github.com/fossi-foundation/cace) characterization for the inverter macro using `verification/cace/inverter.yaml`.
+Runs [CACE](https://github.com/fossi-foundation/cace) characterization for the inverter macro using `verification/cace/inverter.yaml`. CACE has no VACASK tool of its own, so the target runs it through `scripts/cace/cace_vacask.py` at the repository root, which adds a `vacask` tool. The template `verification/cace/templates/inverter_tb_ac.sch` wraps the AC analysis in a one-sample Monte Carlo loop, and `verification/cace/scripts/measure_ac.py` reads `Adc_ol_dB` (gain at 10 Hz) and `fcu` (upper -3 dB frequency) from its raw file.
 
 The `sim-cace` target runs these parameter sets in sequence:
 - `ac_mm_params`
@@ -269,6 +280,7 @@ Runs all simulation steps in sequence:
 - `make sim-xschem TB=inverter_tb_tran`
 - `make sim-xschem TB=inverter_tb_dc_vout`
 - `make sim-xschem TB=inverter_top_tb_tran`
+- `make sim-xschem TB=inverter_tb_dc_vout_pex` and `TB=inverter_top_tb_tran_pex` (post-layout, need the PEX netlists of `magic-verify-all`)
 - `make sim-cace`
 
 Invoke with:
@@ -471,7 +483,7 @@ The generated symbol is a verbatim copy of `<CELL>.sym` with a single change: `t
 If `<CELL>.sym` does not exist, the target prints a note and does nothing, which leaves the PEX targets running without a pin reorder just as before. It fails only when `<CELL>.sym` declares neither `type=subcircuit` nor `type=primitive`.
 
 > [!NOTE]
-> Every symbol in this project also carries `spectre_format="@name ( @pinlist ) @symname"`. Xschem writes that line itself whenever a symbol is built from a schematic's pin list (key `a`, `make_sym.awk`), and it is read **only** by the Spectre netlister, which is also the one that drives VACASK (`xschem.tcl` configures `vacask "$N"` as the default simulator for `netlist_type spectre`). The SPICE netlister used for ngspice ignores it, so it has no effect on any target in this Makefile.
+> Every symbol in this project also carries `spectre_format="@name ( @pinlist ) @symname"`. Xschem writes that line itself whenever a symbol is built from a schematic's pin list (key `a`, `make_sym.awk`), and it is read **only** by the Spectre netlister, which is also the one that drives VACASK (`xschem.tcl` configures `vacask "$N"` as the default simulator for `netlist_type spectre`). `sim-xschem` and CACE netlist through it.
 > Do not strip it: without it, instances of the symbol are **silently dropped** from a Spectre/VACASK netlist and the `subckt` line of the symbol itself comes out with an empty port list, with no warning at all.
 
 
@@ -484,6 +496,8 @@ Runs parasitic extraction on the layout in `layout/`. The extracted SPICE netlis
 The extracted SPICE filenames include the selected extraction mode:
 - `klayout-pex` writes `netlist/pex/<CELL>_klayout_pex_<EXT_MODE>.spice`
 - `magic-pex` writes `netlist/pex/<CELL>_magic_pex_<EXT_MODE>.spice`
+
+Both then convert the netlist for VACASK with `scripts/pex_to_vacask.py` (repository root): `<name>.inc` for the model block of a testbench and `<name>.options.inc` with the options to put inside its `control` block.
 
 The `EXT_MODE` parameter selects the extraction mode:
 - `1` = C-decoupled
@@ -502,7 +516,7 @@ Both targets finish by running [`scripts/check_pex_ports.py`](scripts/check_pex_
 - A port that is declared in the `.subckt` line but referenced by no element at all. Whatever is wired to that pin from outside is then left floating.
 - A port whose net was split into `<port>.t<n>` and `<port>.n<n>` fragments by `extresist` (`EXT_MODE=3`), where none of the fragments is connected back to the port. The pin is then dangling even though the fragments themselves are wired up.
 
-Both produce a netlist that ngspice reads without a single warning while the cell behaves completely differently in simulation, so the check is worth the two seconds it costs. It can also be run by hand on any SPICE netlist:
+Both produce a netlist that a simulator reads without a single warning while the cell behaves completely differently in simulation, so the check is worth the two seconds it costs. It can also be run by hand on any SPICE netlist:
 
 ```sh
 python3 scripts/check_pex_ports.py netlist/pex/inverter_top_magic_pex_2.spice
@@ -511,8 +525,8 @@ python3 scripts/check_pex_ports.py -v netlist/pex/*.spice     # -v also prints t
 
 **KLayout PEX** uses `kpex` with the Magic extraction engine currently (2.5D engine is work in progress):
 
-> [!WARNING]
-> `kpex` does not support the `ihp-sg13cmos5l` PDK yet, so the `klayout-pex` target currently fails. Use `magic-pex` for parasitic extraction until kpex gains CMOS5L support. In the `klayout-verify` target, the `klayout-pex` target is currently commented out.
+> [!NOTE]
+> In the `klayout-verify` target, the `klayout-pex` target is commented out; `magic-verify` runs `magic-pex`.
 
 ```sh
 make klayout-pex
@@ -621,8 +635,8 @@ The inverter is meant to be the starting point for a new analog macro. It alread
 4. Rename the Xschem schematics, symbols and testbenches in `schematic/xschem/` and `testbenches/xschem/`. Note that the macro holds two cells, the unit cell `inverter` and the top cell `inverter_top`, so a rename to `amp` gives `amp` and `amp_top`.
 5. Rename the layout files in `layout/` **and the top cell inside each GDS** (open it in KLayout, rename the cell, save). The DRC, LVS and PEX targets pass the file name as the cell name, so the two must match. Note that `inverter_top.klay.gds` is a KLayout-saved layout that pulls in `inverter.gds` as a library through `inverter_top.klay.klib`, so update `lib_name` and `lib_path` in that `.klib` file too. `inverter_top.klay.gds` and `inverter.gds` are the layout sources, `inverter_top.gds` is exported from the first one, see [Layout Sources and the Exported Tapeout GDS](#layout-sources-and-the-exported-tapeout-gds).
 6. Rename the CACE files `verification/cace/inverter.yaml`, `verification/cace/templates/inverter_tb_ac.sch` and `verification/cace/scripts/inverter_tb_ac.{py,csv}`, and set `name:` in the yaml.
-7. Rename the plotting scripts in `testbenches/xschem/plot_simulations/`. The sizing notebook `scripts/sizing/sizing_inverter.ipynb` and the figures next to it are specific to the inverter, so adapt or delete them.
-8. Search and replace the remaining `inverter` references inside the renamed files. Xschem schematics, the CACE yaml and the plot scripts are all plain text. The ones that matter are the `inverter.sym` instances in the testbenches, the `.include` of the PEX netlist, the `template:` and `script:` keys in the CACE yaml, and the raw file names in the plot scripts.
+7. Rename the plotting scripts in `testbenches/xschem/plot_simulations/` and the raw file names they read. The sizing notebook `scripts/sizing/sizing_inverter.ipynb` and the figures next to it are specific to the inverter, so adapt or delete them.
+8. Search and replace the remaining `inverter` references inside the renamed files. Xschem schematics, the CACE yaml and the plot scripts are all plain text. The ones that matter are the `inverter.sym` instances in the testbenches, the PEX `include` in the `_pex` testbenches, the `template:`, `measure:` and `script:` keys in the CACE yaml, and the raw file names in the plot scripts.
 9. Register the macro at the chip top-level: add a `build-<name>` target and a `clean-all` entry in the top-level `Makefile`, instantiate the macro in `rtl/chip_core.sv` and `schematic/xschem/chip_top.sch`, and add a `MACROS` entry in `flow/librelane/config.yaml`.
 
 For a new macro named `amp`, the mechanical part looks as follows:
